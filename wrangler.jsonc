@@ -2,7 +2,10 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "berkayurun-dev",
   "compatibility_date": "2026-12-17",
-  "routes": [{ "pattern": "berkayurun.dev", "custom_domain": true }],
+  "routes": [
+    { "pattern": "berkayurun.dev", "custom_domain": true },
+    { "pattern": "www.berkayurun.dev", "custom_domain": true }
+  ],
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": false },

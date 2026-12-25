@@ -2,7 +2,7 @@
 
 A personal website for berkayurun.dev: mostly a place of their own on the internet, partly a showcase of frontend work, with a blog later. A small blocky bear with a "c:" smile types at a laptop and swings his feet.
 
-It's separate from Groove Tools. Don't change that project from here.
+It's live at berkayurun.dev (and www), hosted on Cloudflare. It's separate from Groove Tools. Don't change that project from here.
 
 ## Commands
 
