@@ -18,7 +18,8 @@ function remembered(): Time | null {
 
 let chosen = remembered()
 
-const now = (): Time => chosen ?? (dark.matches ? 'night' : 'day')
+/** Day or night, as it is right now: the visitor's choice, or else their device's. */
+export const now = (): Time => chosen ?? (dark.matches ? 'night' : 'day')
 
 const listeners = new Set<(time: Time) => void>()
 

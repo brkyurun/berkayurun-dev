@@ -7,6 +7,11 @@ import type { BearScene } from './scene'
 /** Moving between two projects briefly points at neither. He waits this long before going back to typing. */
 const PATIENCE = 220
 const order: readonly Act[] = ['typing', 'guitar', 'phone', 'wave', 'lift']
+/** He says hello shortly after somebody arrives, and again when they come back after a while. */
+const HELLO = 1000
+/** Long enough to turn, wave a few times and lower his paw again. */
+const HELLO_LASTS = 3700
+const A_WHILE = 5 * 60_000
 /** When nobody has touched the page for this long, he sneaks in a set of curls. */
 const ALONE = 5000
 /** How long a set lasts, including checking that nobody's watching. Then it's back to work. */
@@ -60,6 +65,22 @@ export function connect(bear: BearScene, { projects, next, lamp, cat }: Controls
     window.addEventListener(sign, noticed, { passive: true })
   }
   document.addEventListener('visibilitychange', noticed)
+
+  const greet = () => {
+    if (doing !== 'typing' || calm.matches) return
+    act('greet')
+    waiting = window.setTimeout(() => {
+      act('typing')
+      // Only now does he start hoping to be left alone.
+      waitToBeAlone()
+    }, HELLO_LASTS)
+  }
+  setTimeout(greet, HELLO)
+  let leftAt = 0
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) leftAt = Date.now()
+    else if (Date.now() - leftAt > A_WHILE) setTimeout(greet, HELLO)
+  })
   waitToBeAlone()
 
   for (const project of projects) {
@@ -83,7 +104,7 @@ export function connect(bear: BearScene, { projects, next, lamp, cat }: Controls
   }
 
   bear.cover('bear', next)
-  next.addEventListener('click', () => act(order[(order.indexOf(doing) + 1) % order.length]!))
+  next.addEventListener('click', () => act(order[(Math.max(0, order.indexOf(doing)) + 1) % order.length]!))
 
   bear.cover('cat', cat)
   cat.addEventListener('click', () => bear.disturbCat())

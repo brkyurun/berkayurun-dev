@@ -82,7 +82,7 @@ function clear(scene: Scene): void {
  * Draws into all of `container`, with the bear filling `stage`, which is somewhere inside it.
  * That lets light and shadow run on behind the text.
  */
-export function startBear(container: HTMLElement, stage: HTMLElement): BearScene {
+export function startBear(container: HTMLElement, stage: HTMLElement, start: Partial<BearSettings> = {}): BearScene {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = VSMShadowMap
@@ -129,7 +129,7 @@ export function startBear(container: HTMLElement, stage: HTMLElement): BearScene
     scene.add(surface)
   }
 
-  const settings: BearSettings = { ...defaultSettings }
+  const settings: BearSettings = { ...defaultSettings, ...start }
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
   const dark = matchMedia('(prefers-color-scheme: dark)')
 

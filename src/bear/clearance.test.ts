@@ -13,7 +13,7 @@ import { settled, step, type Stage } from './stage'
 /** Overlaps smaller than this can't be seen. */
 const TOLERANCE = 0.012
 const FRAME = 1 / 120
-const acts: Act[] = ['typing', 'guitar', 'phone', 'wave', 'lift']
+const acts: Act[] = ['typing', 'guitar', 'phone', 'wave', 'lift', 'greet']
 
 /** Pairs of things that may never overlap. The guitar does rest a little inside his legs, but the desk hides that. */
 const apart = [
@@ -111,7 +111,7 @@ it.each(changes)('nothing overlaps while changing from %s to %s', (from, to) => 
   const found = new Set<string>()
   for (const start of [0, 2.3, 7.1]) {
     let stage = settled(from)
-    for (let passed = 0; passed < (to === 'lift' ? 5 : 2.5); passed += FRAME) {
+    for (let passed = 0; passed < (to === 'lift' || to === 'greet' ? 5 : 2.5); passed += FRAME) {
       stage = step(stage, to, FRAME)
       for (const clash of clashes(stage, start + passed)) found.add(`${clash} at ${passed.toFixed(1)}s`)
     }

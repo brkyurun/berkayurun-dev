@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { burst, FOOT_REACH, FOOT_REST, KEYS, only, poseAt, typing, type Act, type Pose } from './motion'
 import { defaultSettings } from './settings'
+import { settled, step as change, type Stage } from './stage'
 
 const step = 1 / 120
 const times = Array.from({ length: 180 / step }, (_, i) => i * step)
 const poses = times.map((time) => poseAt(time, defaultSettings))
-const all: Act[] = ['typing', 'guitar', 'phone', 'wave', 'lift']
+const all: Act[] = ['typing', 'guitar', 'phone', 'wave', 'lift', 'greet']
 
 /** How far a paw moves between two poses. */
 const moved = (a: Pose, b: Pose, paw: 'leftPaw' | 'rightPaw') =>
@@ -102,4 +103,34 @@ it('bends his elbow before his paw reaches the guitar, and never otherwise', () 
   for (const act of ['typing', 'phone', 'wave'] as const) {
     expect(poseAt(3, defaultSettings, only(act)).leftElbow.amount).toBe(0)
   }
+})
+
+describe('saying hello', () => {
+  /** Runs the whole thing, frame by frame. */
+  const run = (seconds: number, doing: Act, from: Stage) => {
+    const stages: Stage[] = []
+    let stage = from
+    for (let passed = 0; passed < seconds; passed += step) stages.push((stage = change(stage, doing, step)))
+    return stages
+  }
+  const arriving = run(3.7, 'greet', settled('typing'))
+  const leaving = run(2.5, 'typing', arriving.at(-1)!)
+
+  it('turns first, and only then waves', () => {
+    const waves = arriving.findIndex((stage) => stage.held.greet > 0)
+    expect(waves).toBeGreaterThan(0)
+    expect(arriving[waves]!.greeting).toBe(1)
+    expect(arriving.at(-1)).toEqual(settled('greet'))
+  })
+
+  it('lowers his paw before he turns back to work', () => {
+    const turns = leaving.findIndex((stage) => stage.greeting < 1)
+    expect(leaving[turns]!.held.greet).toBe(0)
+    expect(leaving.at(-1)).toEqual(settled('typing'))
+  })
+
+  it('moves his head smoothly the whole time', () => {
+    const turn = [...arriving, ...leaving].map((stage) => poseAt(3, defaultSettings, stage.held, stage).headTurn)
+    for (let i = 1; i < turn.length; i++) expect(Math.abs(turn[i]! - turn[i - 1]!)).toBeLessThan(0.012)
+  })
 })

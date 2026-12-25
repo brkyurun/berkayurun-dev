@@ -1,6 +1,6 @@
 # berkayurun.dev
 
-My place on the internet, with a small blocky bear in it. He types, plays guitar, checks his phone, waves, and lifts when he thinks nobody's watching. There's also a cat. Don't disturb the cat.
+My place on the internet, with a small blocky bear in it. He types, plays guitar, checks his phone, waves, and lifts when he thinks nobody's watching. There's also a cat called Marmot. Don't disturb Marmot.
 
 Everything is built from square blocks in code with [three.js](https://threejs.org), on a page made with [Astro](https://astro.build). No downloaded models.
 

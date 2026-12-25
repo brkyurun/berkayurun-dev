@@ -1,4 +1,4 @@
-// The orange cat asleep under the desk. It has seen everything, and it isn't impressed.
+// Marmot, the orange cat asleep under the desk. He has seen everything, and he isn't impressed.
 
 import { Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three'
 import { block, FINE, paint } from './blocks'
@@ -31,7 +31,7 @@ export function catAt(time: number): CatPose {
 
 export interface Cat {
   group: Group
-  /** `awake` opens one eye. It won't do more than that. */
+  /** `awake` opens one eye. He won't do more than that. */
   apply(pose: CatPose, awake: boolean): void
 }
 

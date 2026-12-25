@@ -47,7 +47,7 @@ const share = new URL('/share.png', Astro.site)
         <div
           id="bear"
           role="img"
-          aria-label="A small blocky bear smiling as he types on a laptop, his feet swinging under the desk. There's a window behind him, a lamp beside him an orange cat asleep on the floor, and a green bottle labelled Mooscle Water on the desk."
+          aria-label="A small blocky bear smiling as he types on a laptop, his feet swinging under the desk. There's a window behind him, a lamp beside him an orange cat called Marmot asleep on the floor, and a green bottle labelled Mooscle Water on the desk."
         >
         </div>
         <noscript>
@@ -58,7 +58,7 @@ const share = new URL('/share.png', Astro.site)
         </noscript>
         <button id="next" class="cover" type="button" aria-label="See what else the bear can do"></button>
         <button id="lamp" class="cover" type="button" aria-label="Switch between day and night"></button>
-        <button id="cat" class="cover" type="button" aria-label="Disturb the cat"></button>
+        <button id="cat" class="cover" type="button" aria-label="Disturb Marmot, the cat"></button>
       </div>
 
       <div class="rest">
@@ -75,7 +75,7 @@ const share = new URL('/share.png', Astro.site)
             </li>
             <li data-act="wave">
               <h3>This website</h3>
-              <p>A bear, his desk and a sleeping cat, all built from square blocks in code.</p>
+              <p>A bear, his desk and a cat called Marmot, all made of code and squares.</p>
             </li>
           </ul>
         </section>
@@ -92,14 +92,14 @@ const share = new URL('/share.png', Astro.site)
 </html>
 
 <script>
-  import { onTime, switchTime } from '../theme'
+  import { now, onTime, switchTime } from '../theme'
 
   // Works without the bear, for browsers that can't draw him.
   const time = document.querySelector<HTMLButtonElement>('#time')
   if (time) {
     time.hidden = false
     time.addEventListener('click', switchTime)
-    onTime((now) => (time.textContent = now === 'day' ? 'Switch to night' : 'Switch to day'))
+    onTime((current) => (time.textContent = current === 'day' ? 'Switch to night' : 'Switch to day'))
   }
 
   const container = document.querySelector<HTMLElement>('#bear')
@@ -111,13 +111,14 @@ const share = new URL('/share.png', Astro.site)
     const [{ startBear }, { connect }] = await Promise.all([import('../bear/scene'), import('../bear/connect')])
     let bear
     try {
-      bear = startBear(container, stage)
+      // He has to know from the start, or he plays a whole sunset for people who chose night on an earlier visit.
+      bear = startBear(container, stage, { time: now() })
     } catch {
       // This browser can't draw him, so it shows a picture of him instead.
       const still = new Image()
       still.className = 'still'
       still.alt = ''
-      onTime((now) => (still.src = `/still-${now}.webp`))
+      onTime((current) => (still.src = `/still-${current}.webp`))
       stage.replaceChildren(still)
       stage.setAttribute('role', 'img')
       stage.setAttribute('aria-label', container.getAttribute('aria-label') ?? '')

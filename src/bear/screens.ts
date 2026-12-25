@@ -119,6 +119,7 @@ const pictures: Record<Act, (box: Box, time: number) => void> = {
   typing: code,
   // He only pretends to work, so the laptop still shows his code.
   lift: code,
+  greet: code,
   guitar: grooveTools,
   phone: relay,
   wave: website,

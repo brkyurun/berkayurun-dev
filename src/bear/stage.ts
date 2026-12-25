@@ -17,6 +17,8 @@ export interface Stage {
   look: number
   /** How much he has stopped working to do so, 0 to 1. */
   alert: number
+  /** How far he has turned to say hello, 0 to 1. He turns before he waves, and turns back once his paw is down. */
+  greeting: number
   /** What the laptop is showing. */
   screen: Act
 }
@@ -29,11 +31,12 @@ const SCOOT_TIME = 0.5
 /** One good look to each side. */
 const LOOK = 2.4
 const ALERT = 0.25
+const GREETING = 0.95
 
-const none: Acts = { typing: 0, guitar: 0, phone: 0, wave: 0, lift: 0 }
+const none: Acts = { typing: 0, guitar: 0, phone: 0, wave: 0, lift: 0, greet: 0 }
 
 /** Whether the laptop faces him while he does this. */
-const facesHim = (act: Act) => act === 'typing' || act === 'lift'
+const facesHim = (act: Act) => act === 'typing' || act === 'lift' || act === 'greet'
 
 /** Everything in place, with nothing left to change. */
 export function settled(act: Act): Stage {
@@ -45,20 +48,23 @@ export function settled(act: Act): Stage {
     back: act === 'guitar' ? 1 : 0,
     look: lifting,
     alert: lifting,
+    greeting: act === 'greet' ? 1 : 0,
     screen: facesHim(act) ? 'typing' : act,
   }
 }
 
 export function step(stage: Stage, doing: Act, seconds: number): Stage {
   const held = { ...stage.held }
-  let { turned, back, look, alert, screen } = stage
+  let { turned, back, look, alert, greeting, screen } = stage
   const goal = facesHim(doing) ? 0 : 1
   const seat = doing === 'guitar' ? 1 : 0
   const towards = (from: number, to: number, time: number) =>
     to > from ? Math.min(to, from + seconds / time) : Math.max(to, from - seconds / time)
 
   // Before he lifts, he keeps his paws on the keys and looks around, as if he were working.
-  const next = doing === 'lift' && look < 1 ? 'typing' : doing
+  // Before he waves, he turns to face whoever came in.
+  const waiting = (doing === 'lift' && look < 1) || (doing === 'greet' && greeting < 1)
+  const next = waiting ? 'typing' : doing
   const busy = (Object.keys(held) as Act[]).find((act) => act !== next && held[act] > 0)
 
   if (busy) {
@@ -74,7 +80,10 @@ export function step(stage: Stage, doing: Act, seconds: number): Stage {
     held[next] = Math.min(1, held[next] + seconds / PICK_UP)
   } else if (doing === 'lift') {
     look = towards(look, 1, LOOK)
+  } else if (doing === 'greet') {
+    greeting = towards(greeting, 1, GREETING)
   }
+  if (doing !== 'greet' && held.greet === 0) greeting = towards(greeting, 0, GREETING)
 
   alert = towards(alert, doing === 'lift' && look > 0 ? 1 : 0, ALERT)
   // He has to start again next time, once his head is back where it was.
@@ -83,5 +92,5 @@ export function step(stage: Stage, doing: Act, seconds: number): Stage {
   // The picture changes while the lid is shut, or once his paws are empty.
   if (turned < 0.5) screen = 'typing'
   else if (!busy && !facesHim(doing)) screen = doing
-  return { doing, held, turned, back, look, alert, screen }
+  return { doing, held, turned, back, look, alert, greeting, screen }
 }

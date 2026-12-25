@@ -21,6 +21,7 @@ It's live at berkayurun.dev (and www), hosted on Cloudflare. It's separate from 
 - The words are dry and a little silly, never salesy. Berkay is a frontend developer, metalhead, gym person and cat person.
 - When nobody touches the page for five seconds he looks both ways and sneaks in some curls, one paw still on the keyboard. Any movement and he's back to typing. Pressing him reaches the curls too.
 - The bottle of Mooscle Water looks like a kelp shake from SpongeBob on purpose.
+- When somebody arrives he stops typing, turns to face them, waves, and turns back to work. Following the pointer was tried and taken out: it left no room for everything else he does.
 - He nods to music while he works. Headphones and glasses were tried and taken out: his plain face is what makes him cute.
 - Posts are .mdx files. No CMS.
 - Work goes step by step, with feedback after each one.
@@ -31,7 +32,7 @@ It's live at berkayurun.dev (and www), hosted on Cloudflare. It's separate from 
 - `src/bear/motion.ts` every movement as a plain function of time. No three.js, nothing remembered between frames.
 - `src/bear/model.ts` his shape, the desk and chair. `blocks.ts` makes the square blocks and their pixel surface, `face.ts` the pixel face.
 - `src/bear/shaker.ts` the bottle, with its own tiny pixel letters.
-- `src/bear/cat.ts` the orange cat asleep under the desk. Pressing it opens one eye.
+- `src/bear/cat.ts` Marmot, the orange cat asleep under the desk. Pressing him opens one eye.
 - `src/theme.ts` day or night: follows the device until the visitor chooses, with the lamp or the button.
 - `src/bear/stage.ts` the order things happen in when he changes what he's doing: put down, turn the laptop, pick up. Before a set of curls it also has him look around.
 - `src/bear/props.ts` the laptop, guitar and phone. `screens.ts` draws what's on the laptop, `places.ts` says where things are, `connect.ts` joins the project list to him.
