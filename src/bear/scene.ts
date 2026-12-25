@@ -1,0 +1,321 @@
+// Puts the bear and his room on the page: camera, light, resizing, pausing and cleaning up.
+
+import {
+  Box3,
+  Color,
+  DirectionalLight,
+  HemisphereLight,
+  Mesh,
+  VSMShadowMap,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Scene,
+  ShadowMaterial,
+  Vector3,
+  WebGLRenderer,
+} from 'three'
+import { catAt, createCat } from './cat'
+import { createBear } from './model'
+import { poseAt, type Act } from './motion'
+import { createRoom, WALL } from './room'
+import { defaultSettings, type BearSettings } from './settings'
+import { settled, step } from './stage'
+
+const FIELD_OF_VIEW = 22
+/** The middle of the scene, and how much room it needs around that. */
+const CENTRE = new Vector3(0.25, 1.95, 0)
+const ROOM = { halfWidth: 1.98, halfHeight: 2.42 }
+/** Milliseconds the cat looks at whoever disturbed it. */
+const GLARE = 2200
+/** Seconds for day to turn into night, or back. */
+const DUSK = 1.1
+
+interface Mood {
+  color: Color
+  /** What light from below looks like. Only the sky has this. */
+  ground?: Color
+  intensity: number
+}
+const mood = (color: string, intensity: number, ground?: string): Mood => ({
+  color: new Color(color),
+  intensity,
+  ground: ground ? new Color(ground) : undefined,
+})
+const moods = {
+  sky: [mood('#fffaf2', 1.9, '#d8b699'), mood('#8d98d0', 1, '#6b5560')],
+  sun: [mood('#fff1dc', 1.9), mood('#a9bcff', 0.7)],
+  fill: [mood('#ffe3cf', 0.7), mood('#ffb98c', 0.75)],
+} as const
+
+export interface BearScene {
+  settings: Readonly<BearSettings>
+  change(next: Partial<BearSettings>): void
+  /** Changes what he's doing. */
+  act(next: Act): void
+  /** The cat opens one eye for a moment. */
+  disturbCat(): void
+  /** Lays an element over the bear, the lamp or the cat, wherever they are on the page, so each can be pressed. */
+  cover(thing: 'bear' | 'lamp' | 'cat', element: HTMLElement): void
+  /** Draws one exact moment, in seconds. Used for checking. */
+  drawAt(time: number): void
+  /** What he's drawn on. Its picture only lasts until the browser next paints. */
+  canvas: HTMLCanvasElement
+  stop(): void
+}
+
+/** Hands back the graphics memory of everything in the scene. */
+function clear(scene: Scene): void {
+  scene.traverse((object) => {
+    if (!(object instanceof Mesh)) return
+    object.geometry.dispose()
+    object.material.map?.dispose()
+    object.material.dispose()
+  })
+}
+
+/**
+ * Draws into all of `container`, with the bear filling `stage`, which is somewhere inside it.
+ * That lets light and shadow run on behind the text.
+ */
+export function startBear(container: HTMLElement, stage: HTMLElement): BearScene {
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = VSMShadowMap
+  renderer.domElement.setAttribute('aria-hidden', 'true')
+  container.append(renderer.domElement)
+
+  const scene = new Scene()
+  const camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 1, 60)
+  const bear = createBear()
+  scene.add(bear.group)
+
+  const room = createRoom()
+  const cat = createCat()
+  scene.add(room.group, cat.group)
+
+  const sky = new HemisphereLight()
+  // The main light comes from the front, so his face is never in shade. At night it's the moon.
+  const sun = new DirectionalLight()
+  sun.position.set(-2.2, 10, 4.6)
+  sun.target.position.copy(CENTRE)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(1024, 1024)
+  sun.shadow.radius = 9
+  sun.shadow.blurSamples = 20
+  sun.shadow.normalBias = 0.04
+  // Any weaker, and a faint line shows where the wall meets the floor.
+  sun.shadow.bias = -0.004
+  Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 18 })
+  // A faint light from beside us, so the side in shade keeps its colour.
+  const fill = new DirectionalLight()
+  fill.position.set(4, 2.5, 8)
+  scene.add(sky, sun, sun.target, fill)
+
+  // The floor and wall are invisible except where a shadow falls on them.
+  const shade = new ShadowMaterial()
+  const floor = new Mesh(new PlaneGeometry(30, 14), shade)
+  floor.rotation.x = -Math.PI / 2
+  floor.position.z = WALL + 7
+  const wall = new Mesh(new PlaneGeometry(30, 14), shade)
+  wall.position.set(0, 7, WALL)
+  for (const surface of [floor, wall]) {
+    surface.receiveShadow = true
+    surface.renderOrder = -40
+    scene.add(surface)
+  }
+
+  const settings: BearSettings = { ...defaultSettings }
+  const calm = matchMedia('(prefers-reduced-motion: reduce)')
+  const dark = matchMedia('(prefers-color-scheme: dark)')
+
+  let time = 0
+  let last = 0
+  let frame = 0
+  let inView = true
+  /** 0 is day, 1 is night. */
+  let night = 0
+  let doing: Act = 'typing'
+  let acting = settled(doing)
+  let catAwake = false
+  let catTimer = 0
+
+  const isStill = () => settings.still || calm.matches
+  const isNight = () => (settings.time === 'auto' ? dark.matches : settings.time === 'night')
+
+  const light = (lamp: DirectionalLight | HemisphereLight, [day, dusk]: readonly [Mood, Mood], amount: number) => {
+    lamp.color.lerpColors(day.color, dusk.color, amount)
+    lamp.intensity = day.intensity + (dusk.intensity - day.intensity) * amount
+    if (lamp instanceof HemisphereLight) lamp.groundColor.lerpColors(day.ground!, dusk.ground!, amount)
+  }
+
+  const draw = () => {
+    const still = isStill()
+    // Slow at both ends, like a sunset.
+    const amount = night * night * (3 - 2 * night)
+    light(sky, moods.sky, amount)
+    light(sun, moods.sun, amount)
+    light(fill, moods.fill, amount)
+    shade.opacity = 0.17 + amount * 0.2
+    room.apply(still ? 0 : time, amount)
+    cat.apply(catAt(still ? 0 : time), catAwake)
+    bear.apply(poseAt(time, { ...settings, still }, acting.held, acting), acting, still ? 0 : time, amount)
+    renderer.render(scene, camera)
+  }
+
+  const tick = (now: number) => {
+    // A long gap means the page was busy. Carry on from here rather than leaping ahead.
+    const passed = Math.min((now - last) / 1000, 0.1)
+    time += passed
+    night = isNight() ? Math.min(1, night + passed / DUSK) : Math.max(0, night - passed / DUSK)
+    acting = step(acting, doing, passed)
+    last = now
+    draw()
+    frame = requestAnimationFrame(tick)
+  }
+
+  /** Skips to the end of any change under way. */
+  const settle = () => {
+    night = isNight() ? 1 : 0
+    acting = settled(doing)
+  }
+
+  const update = () => {
+    cancelAnimationFrame(frame)
+    frame = 0
+    const moving = !isStill() && !document.hidden && inView
+    if (!moving) settle()
+    draw()
+    if (!moving) return
+    last = performance.now()
+    frame = requestAnimationFrame(tick)
+  }
+
+  const covers = new Map<HTMLElement, Box3>()
+  /** Keeps the pressable areas over what they belong to. */
+  const placeCovers = () => {
+    const whole = container.getBoundingClientRect()
+    const part = stage.getBoundingClientRect()
+    camera.updateMatrixWorld()
+    for (const [element, box] of covers) {
+      const across: number[] = []
+      const down: number[] = []
+      for (const x of [box.min.x, box.max.x]) {
+        for (const y of [box.min.y, box.max.y]) {
+          for (const z of [box.min.z, box.max.z]) {
+            const point = new Vector3(x, y, z).project(camera)
+            across.push(whole.left - part.left + ((point.x + 1) / 2) * whole.width)
+            down.push(whole.top - part.top + ((1 - point.y) / 2) * whole.height)
+          }
+        }
+      }
+      const left = Math.min(...across)
+      const top = Math.min(...down)
+      Object.assign(element.style, {
+        left: `${left}px`,
+        top: `${top}px`,
+        width: `${Math.max(...across) - left}px`,
+        height: `${Math.max(...down) - top}px`,
+      })
+    }
+  }
+
+  const frameHim = () => {
+    const { clientWidth: width, clientHeight: height } = container
+    if (width === 0 || height === 0) return
+    const whole = container.getBoundingClientRect()
+    const part = stage.getBoundingClientRect()
+    const slope = Math.tan((FIELD_OF_VIEW * Math.PI) / 360) / height
+    const distance = Math.max(ROOM.halfHeight / (slope * part.height), ROOM.halfWidth / (slope * part.width)) + 1.2
+    const angle = (settings.angle * Math.PI) / 180
+    const above = (settings.height * Math.PI) / 180
+    camera.position
+      .set(Math.sin(angle) * Math.cos(above), Math.sin(above), Math.cos(angle) * Math.cos(above))
+      .multiplyScalar(distance)
+      .add(CENTRE)
+    camera.lookAt(CENTRE)
+    // Slides the picture so its middle lands in the middle of the stage.
+    const right = part.left + part.width / 2 - (whole.left + width / 2)
+    const down = part.top + part.height / 2 - (whole.top + height / 2)
+    camera.aspect = width / height
+    camera.setViewOffset(width, height, -right, -down, width, height)
+    placeCovers()
+  }
+
+  const resize = () => {
+    const { clientWidth: width, clientHeight: height } = container
+    if (width === 0 || height === 0) return
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+    renderer.setSize(width, height)
+    frameHim()
+    draw()
+  }
+
+  const watchSize = new ResizeObserver(resize)
+  const watchView = new IntersectionObserver(([entry]) => {
+    inView = entry?.isIntersecting ?? true
+    update()
+  })
+
+  night = isNight() ? 1 : 0
+  bear.adjust(settings)
+  resize()
+  update()
+  watchSize.observe(container)
+  watchSize.observe(stage)
+  watchView.observe(stage)
+  calm.addEventListener('change', update)
+  dark.addEventListener('change', update)
+  document.addEventListener('visibilitychange', update)
+
+  return {
+    settings,
+    canvas: renderer.domElement,
+    change(next) {
+      Object.assign(settings, next)
+      bear.adjust(settings)
+      frameHim()
+      update()
+    },
+    act(next) {
+      doing = next
+      // While he's moving, the next frame picks this up.
+      if (!frame) update()
+    },
+    disturbCat() {
+      clearTimeout(catTimer)
+      catAwake = true
+      if (!frame) draw()
+      catTimer = window.setTimeout(() => {
+        catAwake = false
+        if (!frame) draw()
+      }, GLARE)
+    },
+    cover(thing, element) {
+      const box = new Box3()
+      const parts = thing === 'bear' ? ['head', 'body', 'legs'] : [thing]
+      for (const name of parts) box.expandByObject(scene.getObjectByName(name)!)
+      covers.set(element, box)
+      placeCovers()
+    },
+    drawAt(moment) {
+      cancelAnimationFrame(frame)
+      frame = 0
+      time = moment
+      settle()
+      draw()
+    },
+    stop() {
+      cancelAnimationFrame(frame)
+      clearTimeout(catTimer)
+      watchSize.disconnect()
+      watchView.disconnect()
+      calm.removeEventListener('change', update)
+      dark.removeEventListener('change', update)
+      document.removeEventListener('visibilitychange', update)
+      clear(scene)
+      sun.dispose()
+      renderer.dispose()
+      renderer.domElement.remove()
+    },
+  }
+}

@@ -1,0 +1,9 @@
+<script is:inline>
+  // Uses the visitor's own choice of day or night before anything is drawn. See src/theme.ts.
+  try {
+    const time = localStorage.getItem('time')
+    if (time === 'day' || time === 'night') {
+      document.documentElement.style.colorScheme = time === 'day' ? 'light' : 'dark'
+    }
+  } catch {}
+</script>

@@ -1,0 +1,28 @@
+{
+  "name": "berkayurun-dev",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro check && astro build",
+    "preview": "astro preview",
+    "typecheck": "astro check",
+    "test": "vitest run",
+    "deploy:staging": "pnpm test && pnpm build && wrangler deploy --env staging",
+    "deploy:live": "pnpm test && pnpm build && wrangler deploy --env=\"\""
+  },
+  "dependencies": {
+    "@fontsource/monaspace-xenon": "^5.3.1",
+    "astro": "^7.5.3",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/three": "^0.188.0",
+    "lil-gui": "^0.21.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

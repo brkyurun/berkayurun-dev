@@ -1,0 +1,54 @@
+# Berkay's website
+
+A personal website for berkayurun.dev: mostly a place of their own on the internet, partly a showcase of frontend work, with a blog later. A small blocky bear with a "c:" smile types at a laptop and swings his feet.
+
+It's separate from Groove Tools. Don't change that project from here.
+
+## Commands
+
+- `pnpm dev` starts the site
+- `pnpm test` runs the tests, `pnpm build` checks types and builds
+- `pnpm deploy:staging` updates the test copy on workers.dev. `pnpm deploy:live` updates berkayurun.dev. Both run the tests first. Only deploy when asked
+
+## Agreed direction
+
+- The page is the bear's room: content on the left, him on the right, no edge between them.
+- Light mode is a sunny window. Dark mode is stars and a lit desk lamp.
+- The background is phthalo green: a pale tint by day, very deep at night.
+- Pointing at a project makes him turn his laptop round to show it: Groove Tools (he pushes his chair back and plays guitar; from back to front it goes bear, guitar, desk), Relay (he checks a tiny phone, marked as in progress) and this website (he waves). Tapping him goes through them too, which is how phones do it.
+- The typeface is Monaspace Xenon, for easy reading.
+- The words are dry and a little silly, never salesy. Berkay is a frontend developer, metalhead, gym person and cat person.
+- When nobody touches the page for five seconds he looks both ways and sneaks in some curls, one paw still on the keyboard. Any movement and he's back to typing. Pressing him reaches the curls too.
+- The bottle of Mooscle Water looks like a kelp shake from SpongeBob on purpose.
+- He nods to music while he works. Headphones and glasses were tried and taken out: his plain face is what makes him cute.
+- Posts are .mdx files. No CMS.
+- Work goes step by step, with feedback after each one.
+
+## Layout
+
+- `src/pages/index.astro` the page's words, `src/styles/page.css` its colours, type and layout. On phones the order is name, bear, work.
+- `src/bear/motion.ts` every movement as a plain function of time. No three.js, nothing remembered between frames.
+- `src/bear/model.ts` his shape, the desk and chair. `blocks.ts` makes the square blocks and their pixel surface, `face.ts` the pixel face.
+- `src/bear/shaker.ts` the bottle, with its own tiny pixel letters.
+- `src/bear/cat.ts` the orange cat asleep under the desk. Pressing it opens one eye.
+- `src/theme.ts` day or night: follows the device until the visitor chooses, with the lamp or the button.
+- `src/bear/stage.ts` the order things happen in when he changes what he's doing: put down, turn the laptop, pick up. Before a set of curls it also has him look around.
+- `src/bear/props.ts` the laptop, guitar and phone. `screens.ts` draws what's on the laptop, `places.ts` says where things are, `connect.ts` joins the project list to him.
+- `src/bear/room.ts` the window and desk lamp. `view.ts` draws what's outside the window.
+- `src/bear/scene.ts` camera, light, day and night, resizing, pausing and cleaning up. The floor and wall only catch shadows; their colour is the page's own background.
+- `src/bear/settings.ts` what can be adjusted by feel. `panel.ts` has sliders, only while developing.
+- `future-ideas.md` things to come back to later.
+
+## Conventions
+
+- `public/share.png`, `still-day.webp` and `still-night.webp` are pictures of the scene. Make them again when the room or his looks change.
+- The `google-site-verification` record on berkayurun.dev, and the records for `groove-tools` and `groove-tools-staging`, must stay: Groove Tools' sign-in needs them.
+
+- Everything is made from square blocks in code, in the spirit of Minecraft but drawn from scratch. No downloaded models, and never textures from the game.
+- Nothing may cut through anything else, also halfway through a change. `clearance.test.ts` checks every moment. After moving anything, run it, then look: things can be clear of each other and still hide each other.
+- Every pixel is the same size (`PIXEL`), except the face and ears, which use half of it (`FINE`). The bear as a whole is then scaled down (`CUB` in `model.ts`), so his pixels are slightly smaller than the furniture's.
+- He holds still for people who have animations turned off, and pauses when he can't be seen.
+- Text never waits for him to load.
+- Phones matter as much as desktops. Check 320 px wide, and a phone on its side.
+- The repository is public. Commit with the GitHub noreply address, and keep private details out. The email address and phone number never go on the site, and neither does the CV, which has both.
+- TypeScript stays on version 6 until `@astrojs/check` supports 7.

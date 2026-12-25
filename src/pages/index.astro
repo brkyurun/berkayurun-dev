@@ -1,0 +1,132 @@
+---
+import '@fontsource/monaspace-xenon/400.css'
+import '@fontsource/monaspace-xenon/600.css'
+import regular from '@fontsource/monaspace-xenon/files/monaspace-xenon-latin-400-normal.woff2?url'
+import bold from '@fontsource/monaspace-xenon/files/monaspace-xenon-latin-600-normal.woff2?url'
+import EarlyTheme from '../components/EarlyTheme.astro'
+import '../styles/page.css'
+
+const description = 'Frontend developer between sets. Metalhead during them. Cat person at all times.'
+const share = new URL('/share.png', Astro.site)
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#d9e7dd" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b2a20" media="(prefers-color-scheme: dark)" />
+    <link rel="canonical" href={Astro.site} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={Astro.site} />
+    <meta property="og:title" content="Berkay Urun" />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={share} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A small blocky bear typing at a desk, with an orange cat asleep under it" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preload" as="font" type="font/woff2" href={regular} crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href={bold} crossorigin />
+    <EarlyTheme />
+    <title>Berkay Urun</title>
+  </head>
+  <body>
+    <main>
+      <header class="intro">
+        <h1>Berkay Urun</h1>
+        <p>Frontend developer between sets. Metalhead during them. Cat person at all times.</p>
+      </header>
+
+      <div class="room">
+        <div
+          id="bear"
+          role="img"
+          aria-label="A small blocky bear smiling as he types on a laptop, his feet swinging under the desk. There's a window behind him, a lamp beside him an orange cat asleep on the floor, and a green bottle labelled Mooscle Water on the desk."
+        >
+        </div>
+        <noscript>
+          <picture>
+            <source srcset="/still-night.webp" media="(prefers-color-scheme: dark)" />
+            <img class="still" src="/still-day.webp" alt="" />
+          </picture>
+        </noscript>
+        <button id="next" class="cover" type="button" aria-label="See what else the bear can do"></button>
+        <button id="lamp" class="cover" type="button" aria-label="Switch between day and night"></button>
+        <button id="cat" class="cover" type="button" aria-label="Disturb the cat"></button>
+      </div>
+
+      <div class="rest">
+        <section aria-labelledby="work">
+          <h2 id="work">Things I’ve made</h2>
+          <ul>
+            <li data-act="guitar">
+              <h3><a href="https://groove-tools.berkayurun.dev">Groove Tools</a></h3>
+              <p>Helps guitar players learn scales and improvise, on six or seven strings and in any tuning.</p>
+            </li>
+            <li data-act="phone">
+              <h3>Relay <span>(in progress)</span></h3>
+              <p>A Mac app that passes Outlook and Teams notifications on to your phone.</p>
+            </li>
+            <li data-act="wave">
+              <h3>This website</h3>
+              <p>A bear, his desk and a sleeping cat, all built from square blocks in code.</p>
+            </li>
+          </ul>
+        </section>
+        <p class="elsewhere">
+          I studied translation. Now I translate designs into products at Havas CX Istanbul. The serious version of me is
+          on{' '}
+          <a href="https://www.linkedin.com/in/berkayurun/">LinkedIn</a>, and my code is on{' '}
+          <a href="https://github.com/brkyurun">GitHub</a>.
+        </p>
+        <p><button id="time" class="link" type="button" hidden>Switch to night</button></p>
+      </div>
+    </main>
+  </body>
+</html>
+
+<script>
+  import { onTime, switchTime } from '../theme'
+
+  // Works without the bear, for browsers that can't draw him.
+  const time = document.querySelector<HTMLButtonElement>('#time')
+  if (time) {
+    time.hidden = false
+    time.addEventListener('click', switchTime)
+    onTime((now) => (time.textContent = now === 'day' ? 'Switch to night' : 'Switch to day'))
+  }
+
+  const container = document.querySelector<HTMLElement>('#bear')
+  const stage = document.querySelector<HTMLElement>('.room')
+  const next = document.querySelector<HTMLElement>('#next')
+  const lamp = document.querySelector<HTMLElement>('#lamp')
+  const cat = document.querySelector<HTMLElement>('#cat')
+  if (container && stage && next && lamp && cat) {
+    const [{ startBear }, { connect }] = await Promise.all([import('../bear/scene'), import('../bear/connect')])
+    let bear
+    try {
+      bear = startBear(container, stage)
+    } catch {
+      // This browser can't draw him, so it shows a picture of him instead.
+      const still = new Image()
+      still.className = 'still'
+      still.alt = ''
+      onTime((now) => (still.src = `/still-${now}.webp`))
+      stage.replaceChildren(still)
+      stage.setAttribute('role', 'img')
+      stage.setAttribute('aria-label', container.getAttribute('aria-label') ?? '')
+      throw new Error('The bear needs WebGL, which this browser has switched off.')
+    }
+    connect(bear, { projects: document.querySelectorAll<HTMLElement>('[data-act]'), next, lamp, cat })
+    if (import.meta.env.DEV) {
+      const { openPanel } = await import('../bear/panel')
+      openPanel(bear)
+    }
+  }
+</script>

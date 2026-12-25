@@ -1,0 +1,246 @@
+:root {
+  color-scheme: light dark;
+
+  /* Phthalo green: a pale tint by day, very deep at night. */
+  --wall: light-dark(#d9e7dd, #0b2a20);
+  --ink: light-dark(#12332a, #e8f0e4);
+  --quiet: light-dark(#3b5a4f, #a9c2b4);
+  --edge: clamp(1.5rem, 6.5vw, 7rem);
+
+  --typeface: 'Monaspace Xenon', 'Courier New', monospace;
+  --type-size: 1;
+  --type-spacing: 1.55;
+
+  background: var(--wall);
+  color: var(--ink);
+  font-family: var(--typeface);
+  font-size: calc(clamp(0.96rem, 0.86rem + 0.36vw, 1.18rem) * var(--type-size));
+  line-height: var(--type-spacing);
+  transition: background-color 1.1s ease-in-out;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+h1 {
+  /* Shrinks before the name would break onto a second line, even in wide monospace letters. */
+  font-size: min(2.6em, 14cqi);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}
+
+h2,
+h3 {
+  font-size: 1em;
+  font-weight: 600;
+}
+
+h3 span {
+  font-weight: 400;
+  color: var(--quiet);
+}
+
+p {
+  text-wrap: pretty;
+}
+
+ul {
+  list-style: none;
+}
+
+/* The underline is a row of small squares, like the bear's pixels. */
+a,
+.link {
+  color: inherit;
+  text-decoration: none;
+  background: linear-gradient(90deg, currentcolor 50%, transparent 50%) 0 100% / 6px 3px repeat-x;
+  padding-bottom: 0.15em;
+}
+
+.link {
+  padding: 0 0 0.15em;
+  border: 0;
+  background-color: transparent;
+  font: inherit;
+  /* As tall as its letters, so its underline sits where a link's does. */
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+a:focus-visible,
+.link:focus-visible {
+  outline: 3px solid currentcolor;
+  outline-offset: 4px;
+}
+
+@media (hover: hover) {
+  a:hover,
+  .link:hover {
+    background-image: linear-gradient(currentcolor, currentcolor);
+  }
+}
+
+main {
+  display: grid;
+  overflow-x: clip;
+}
+
+.intro,
+.rest {
+  /* In front of his picture, which reaches behind the text. Without this it covers the links. */
+  position: relative;
+  z-index: 1;
+  padding-inline: max(var(--edge), env(safe-area-inset-left)) max(var(--edge), env(safe-area-inset-right));
+}
+
+.intro {
+  container-type: inline-size;
+  padding-top: 3.5rem;
+}
+
+.intro p {
+  margin-top: 0.8em;
+  max-width: 30ch;
+  text-wrap: balance;
+  font-size: 1.25em;
+  line-height: 1.4;
+}
+
+.room {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  max-height: 85svh;
+  width: 100%;
+}
+
+/* His picture reaches past his space, so lamp light and shadows fade out behind the text. */
+#bear {
+  position: absolute;
+  inset: -18% 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#bear canvas {
+  display: block;
+  animation: appear 0.7s ease-out;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A picture of him, for browsers that can't draw him. Its sides fade out, so it has no edge either. */
+.still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 90%, transparent);
+}
+
+.lost {
+  max-width: 34rem;
+  padding: 18svh var(--edge) 4rem;
+}
+
+.lost p {
+  margin-top: 1.2em;
+}
+
+/* Laid over the bear and the lamp, so each can be pressed. The scene decides where they go. */
+.cover {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cover:focus-visible {
+  outline: 3px solid currentcolor;
+  outline-offset: 2px;
+}
+
+.rest {
+  padding-bottom: 4rem;
+}
+
+.rest ul {
+  display: grid;
+  margin-block: 0.4em 1.5em;
+}
+
+.rest p + p {
+  margin-top: 0.7em;
+}
+
+.rest li {
+  /* Space inside instead of between, so there's no gap to fall into on the way to the next one. */
+  padding-block: 0.5em;
+}
+
+.rest .elsewhere {
+  max-width: 40ch;
+}
+
+.rest li p {
+  max-width: 38ch;
+  color: var(--quiet);
+}
+
+@media (min-width: 44rem) {
+  main {
+    grid-template: 1fr auto auto 1.15fr / minmax(0, 1fr) minmax(0, 1.2fr);
+    min-height: 100svh;
+  }
+
+  .intro {
+    grid-area: 2 / 1;
+    padding: 2.5rem 0 0 max(var(--edge), env(safe-area-inset-left));
+  }
+
+  .rest {
+    grid-area: 3 / 1;
+    padding: 2.75rem 0 2.5rem max(var(--edge), env(safe-area-inset-left));
+  }
+
+  .room {
+    grid-area: 1 / 2 / -1 / 3;
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    max-height: none;
+    aspect-ratio: auto;
+  }
+
+  #bear {
+    position: fixed;
+    inset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
+
+  #bear canvas {
+    animation: none;
+  }
+}
