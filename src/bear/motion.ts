@@ -167,7 +167,7 @@ function fret(time: number): number {
   const slot = Math.floor(time / (STRUM * 4))
   const from = chance(slot - 1, 10)
   const to = chance(slot, 10)
-  return 0.4 + (from + (to - from) * smooth(0, 0.25, time - slot * STRUM * 4)) * 0.1
+  return 0.20 + (from + (to - from) * smooth(0, 0.25, time - slot * STRUM * 4)) * 0.1
 }
 
 /** How much further his head turns to face us, in radians. He already half faces us while he works. */
@@ -235,7 +235,7 @@ function reach(act: Act, time: number, speed: number, alert: number, into: numbe
     case 'guitar':
       // One paw strums in front, down across the strings and back. The other holds the neck.
       return [
-        onGuitar(-0.02, 0.04 + Math.cos((time * Math.PI * 2) / STRUM) * 0.05, 0.21),
+        onGuitar(-0.191, 0.02 + Math.cos((time * Math.PI * 2) / STRUM) * 0.04, 0.254),
         onGuitar(fret(time), -0.07, 0.15),
       ]
     case 'phone':
@@ -295,10 +295,11 @@ const ARMS: Readonly<Record<Act | 'clear' | 'lid' | 'wipe', readonly [Arm, Arm]>
   clear: both([0.3, -0.8, -0.5], [0, 0, -0.35]),
   /** Both paws on the edge of the lid. */
   lid: both([1, 0.15, 0.05], [0, 0.03, 0.17]),
-  // He leans into the guitar, and his elbow goes round it.
+  // The guitar hangs low and is a bit too big for him, as it should be. He drops a shoulder, and his arm goes
+  // between its two back wings, so the shape can be seen.
   guitar: [
-    { elbow: [-1, -0.35, 0.55], shoulder: [0, 0, 0.42] },
-    { elbow: [1, -0.6, 0.2], shoulder: still },
+    { elbow: [-1, -0.08, 1.19], shoulder: [-0.163, -0.150, 0.408] },
+    { elbow: [1, -1.01, 1.64], shoulder: still },
   ],
   // One elbow is down, so he holds the phone up.
   phone: [{ elbow: [-0.3, -0.9, -0.2], shoulder: [0, 0, -0.3] }, both([1, -0.1, 0])[1]],
@@ -313,14 +314,14 @@ const ARMS: Readonly<Record<Act | 'clear' | 'lid' | 'wipe', readonly [Arm, Arm]>
 /** How far each paw strays from a straight line on its way to something: across, up and forwards. */
 const DETOUR = [
   [
-    { guitar: -0.45, phone: 0, wave: 0, lift: 0, greet: 0 },
-    { guitar: -0.07, phone: -0.04, wave: 0, lift: 0, greet: 0 },
-    { guitar: 0.3, phone: 0.1, wave: 0, lift: 0, greet: 0 },
+    { guitar: -0.32, phone: 0, wave: 0, lift: 0, greet: 0 },
+    { guitar: 0.3, phone: -0.04, wave: 0, lift: 0, greet: 0 },
+    { guitar: 0.27, phone: 0.1, wave: 0, lift: 0, greet: 0 },
   ],
   [
-    { guitar: -0.07, phone: 0, wave: 0.15, lift: 0.55, greet: 0.3 },
-    { guitar: -0.07, phone: 0, wave: -0.1, lift: 0.03, greet: -0.25 },
-    { guitar: 0.1, phone: 0, wave: 0.1, lift: -0.26, greet: 0.3 },
+    { guitar: 0.04, phone: 0, wave: 0.15, lift: 0.55, greet: 0.3 },
+    { guitar: -0.19, phone: 0, wave: -0.1, lift: 0.03, greet: -0.25 },
+    { guitar: -0.05, phone: 0, wave: 0.1, lift: -0.26, greet: 0.3 },
   ],
 ] as const
 

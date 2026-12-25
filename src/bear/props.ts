@@ -6,6 +6,7 @@ import { buzz, lidDown } from './motion'
 import { DESK, GUITAR, LAPTOP, LAPTOP_ASIDE, PHONE, SPARE, type Point } from './places'
 import { createScreen } from './screens'
 import type { Stage } from './stage'
+import { createStealth } from './stealth'
 
 const between = (from: number, to: number, amount: number) => from + (to - from) * amount
 /** How far along something is between two moments, slow at both ends. */
@@ -56,31 +57,10 @@ export function createLaptop() {
 }
 
 export function createGuitar() {
-  const red = paint('#c14a3c', 'plain')
-  const cream = paint('#f0e4c8', 'plain')
-  const wood = paint('#6b4a33', 'wood')
-  const metal = paint('#d8d4c8', 'plain')
-  const group = new Group()
+  const group = createStealth()
   group.name = 'guitar'
   group.position.set(...GUITAR.at)
   group.rotation.z = GUITAR.slope
-  group.add(
-    // The body, in steps: wide at the bottom, narrow at the waist, with two horns.
-    block(red, [0.06, 0.32, 0.07], [-0.27, 0, 0]),
-    block(red, [0.24, 0.46, 0.08], [-0.12, 0, 0]),
-    block(red, [0.1, 0.36, 0.08], [0.05, 0, 0]),
-    block(red, [0.1, 0.42, 0.08], [0.15, 0, 0]),
-    block(red, [0.07, 0.08, 0.07], [0.235, 0.17, 0]),
-    block(red, [0.05, 0.08, 0.07], [0.225, -0.16, 0]),
-    block(cream, [0.26, 0.2, 0.01], [0.04, -0.06, 0.042]),
-    block(metal, [0.03, 0.14, 0.02], [-0.15, 0, 0.045]),
-    // The neck and head.
-    block(wood, [0.72, 0.075, 0.05], [0.52, 0, 0.03]),
-    block(cream, [0.015, 0.08, 0.055], [0.87, 0, 0.03]),
-    block(red, [0.17, 0.11, 0.05], [0.96, 0.01, 0.025]),
-    block(metal, [0.12, 0.03, 0.03], [0.96, 0.08, 0.025]),
-  )
-  for (const x of [0.4, 0.52, 0.64, 0.76]) group.add(block(cream, [0.02, 0.02, 0.01], [x, 0, 0.056]))
   return {
     group,
     show(amount: number) {

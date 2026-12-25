@@ -11,7 +11,7 @@ export const LAPTOP_ASIDE = [1.36, 1.02] as const
  * From back to front it goes: bear, guitar, desk. It stands in the gap that opens up
  * when he pushes his chair back, and the desk hides its lowest edge.
  */
-export const GUITAR = { at: [0.07, 2.26, 0.375] as Point, slope: 0.4, size: 1.3 }
+export const GUITAR = { at: [0.160, 2.197, 0.326] as Point, slope: 0.345, size: 1.5 }
 /** The bottle of Mooscle Water, at the far end of the desk, out of the laptop's way. */
 export const SHAKER: Point = [2.04, DESK, 0.8]
 /** Where his dumbbell lies when he isn't using it. */

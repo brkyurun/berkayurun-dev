@@ -37,9 +37,11 @@ It's live at berkayurun.dev (and www), hosted on Cloudflare. It's separate from 
 - `src/bear/shaker.ts` the bottle, with its own tiny pixel letters.
 - `src/bear/cat.ts` Marmot's shape. `marmot.ts` his patience, every pose on his way out and back, and what the bear makes of it. No three.js in that one.
 - `src/found.ts` what a visitor has discovered, kept on their own device. `src/bear/menu.ts` the "Try things" menu, and `connect.ts` decides what its buttons do.
+- `src/calm.ts` whether things should move. `src/bear/quality.ts` how finely he's drawn.
 - `src/theme.ts` day or night: follows the device until the visitor chooses, with the lamp or the button.
 - `src/bear/stage.ts` the order things happen in when he changes what he's doing: put down, turn the laptop, pick up. Before a set of curls it also has him look around.
 - `src/bear/tears.ts` when he tears up and wipes his eyes.
+- `src/bear/stealth.ts` his guitar: a black Stealth like Chuck Schuldiner's, whose band Death Berkay loves. It's an easter egg, so nothing on the page explains it. No logos. It hangs low and is a bit too big for him. Smaller and higher, it looked like a balalaika. His arm goes between the two wings at the back.
 - `src/bear/props.ts` the laptop, guitar and phone. `screens.ts` draws what's on the laptop, `places.ts` says where things are, `connect.ts` joins the project list to him.
 - `src/bear/room.ts` the window and desk lamp. `view.ts` draws what's outside the window, `outside.ts` decides what that is: season, sunset and rare moments.
 - `src/bear/scene.ts` camera, light, day and night, resizing, pausing and cleaning up. The floor and wall only catch shadows; their colour is the page's own background.
@@ -56,8 +58,10 @@ It's live at berkayurun.dev (and www), hosted on Cloudflare. It's separate from 
 - He moves calmly: an elbow travels along with its paw instead of snapping ahead, and changes take their time (`stage.ts`). The pace was tuned by feel with Berkay, between a rushed and a sleepy version, so don't change it unasked. Marmot's time runs a little slower whenever he's on his way somewhere.
 - Berkay notices every detail, so look at new movements frame by frame and up close, not only at full size. His arms always have the same length: `ARMS` in `motion.ts` says which way an elbow points, and `model.ts` works out where that puts it. Both halves share the same twist. In a curl only his forearm moves. When nothing on the desk has to move, his paws go straight from one thing to the next, the short way round.
 - Every pixel is the same size (`PIXEL`), except the face and ears, which use half of it (`FINE`). The bear as a whole is then scaled down (`CUB` in `model.ts`), so his pixels are slightly smaller than the furniture's.
-- He holds still for people who have animations turned off, and pauses when he can't be seen.
-- Text never waits for him to load.
+- Anyone can stop the movement with "Hold still", which stays outside the menu so it can be found right away. He also holds still for people whose device asks for less motion, and pauses when he can't be seen. Everything new has to work while he holds still.
+- Text never waits for him to load. When he can't be loaded or drawn, his picture takes his place, and nothing that needs him can be reached before he's there.
+- The room adapts: at most about 60 pictures a second, no more pixels than a 4K screen, and up to two steps down (shadows first, then sharpness) on devices that can't keep up. Shadows are the expensive part, not shapes. "Quality" in the sliders shows each step.
+- Contrast is at least 4.5 for text and 3 for the edges of buttons. High contrast mode takes backgrounds away, so check that what's on can still be told apart.
 - Phones matter as much as desktops. Check 320 px wide, and a phone on its side.
 - The repository is public. Commit with the GitHub noreply address, and keep private details out. The email address and phone number never go on the site, and neither does the CV, which has both.
 - TypeScript stays on version 6 until `@astrojs/check` supports 7.
