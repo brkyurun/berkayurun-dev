@@ -98,13 +98,24 @@ export function boxes(name: string): OBB[] {
   return found
 }
 
-/** Every pair that overlaps at this moment. */
-export function clashes(stage: Stage, time: number, gaze = elsewhere): string[] {
+/** Puts him in the pose of this moment. */
+export function pose(stage: Stage, time: number, gaze = elsewhere): void {
   bear.apply(poseAt(time, defaultSettings, stage.held, { ...stage, notice: gaze.now }), stage, time, 0)
   bear.group.updateMatrixWorld(true)
+}
+
+/** Whether two boxes overlap. Most are nowhere near each other, which is much quicker to see. */
+function touch(one: OBB, other: OBB): boolean {
+  const reach = one.halfSize.length() + other.halfSize.length()
+  return one.center.distanceToSquared(other.center) < reach * reach && one.intersectsOBB(other)
+}
+
+/** Every pair that overlaps at this moment. */
+export function clashes(stage: Stage, time: number, gaze = elsewhere): string[] {
+  pose(stage, time, gaze)
   const seen = new Map([...things.keys()].map((name) => [name, boxes(name)]))
   return apart
-    .filter(([a, b]) => seen.get(a)!.some((one) => seen.get(b)!.some((other) => one.intersectsOBB(other))))
+    .filter(([a, b]) => seen.get(a)!.some((one) => seen.get(b)!.some((other) => touch(one, other))))
     .map(([a, b]) => `${a} and ${b}`)
 }
 

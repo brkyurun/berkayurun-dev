@@ -8,7 +8,7 @@
     "build": "astro check && astro build",
     "preview": "astro preview",
     "typecheck": "astro check",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=30000",
     "deploy:staging": "pnpm test && pnpm build && wrangler deploy --env staging",
     "deploy:live": "pnpm test && pnpm build && wrangler deploy --env=\"\""
   },

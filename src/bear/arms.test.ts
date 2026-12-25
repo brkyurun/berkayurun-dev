@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 import { poseAt } from './motion'
 import { defaultSettings } from './settings'
 import { settled, step, type Stage } from './stage'
-import { acts, bear, changes, clashes, FRAME } from './testing'
+import { acts, bear, changes, FRAME, pose } from './testing'
 
 /** Which way a half of his arm points. */
 const pointing = (half: Object3D) => new Vector3(0, 0, 1).applyQuaternion(half.quaternion)
@@ -22,7 +22,7 @@ function armLength(name: string): number {
 it('his arms are always the same length', () => {
   const wrong = new Set<string>()
   const measure = (stage: Stage, time: number) => {
-    clashes(stage, time)
+    pose(stage, time)
     for (const name of ['left arm', 'right arm']) {
       // From shoulder to elbow and from elbow to paw, measured on him.
       const off = armLength(name) / 1.24 - 1
@@ -43,13 +43,13 @@ it('his arms are always the same length', () => {
 it('his forearm takes the short way up into a wave', () => {
   let stage = settled('typing')
   const forearm = bear.group.getObjectByName('right arm')!.children[1]!
-  clashes(stage, 0)
+  pose(stage, 0)
   const start = pointing(forearm)
   let last = start
   let turned = 0
   for (let passed = 0; passed < 4; passed += FRAME) {
     stage = step(stage, 'greet', FRAME)
-    clashes(stage, 0)
+    pose(stage, 0)
     const now = pointing(forearm)
     expect(now.y).toBeGreaterThan(-0.25)
     turned += now.angleTo(last)
@@ -66,7 +66,7 @@ it('both halves of a bent arm share one twist, whatever he does, so his elbow ne
     let stage = settled(from)
     for (let passed = 0; passed < 6; passed += 1 / 60) {
       stage = step(stage, to, 1 / 60)
-      clashes(stage, passed)
+      pose(stage, passed)
       for (const name of ['left arm', 'right arm']) {
         const [upper, lower] = bear.group.getObjectByName(name)!.children
         const bend = forwards.set(0, 0, 1).applyQuaternion(upper!.quaternion).angleTo(sideways.set(0, 0, 1).applyQuaternion(lower!.quaternion))
@@ -89,7 +89,7 @@ it('never rushes: his elbows used to snap into place at 12 units a second', () =
     })
   for (const [from, to] of changes) {
     let stage = settled(from)
-    clashes(stage, 0)
+    pose(stage, 0)
     let before = joints()
     for (let passed = 0; passed < 9; passed += 1 / 60) {
       stage = step(stage, to, 1 / 60)
