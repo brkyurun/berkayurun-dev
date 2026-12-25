@@ -2,6 +2,7 @@
 
 import { busy, type Marmot } from './marmot'
 import type { Act } from './motion'
+import type { Calm } from '../calm'
 import type { Found } from '../found'
 import { now, onTime, setTime, switchTime } from '../theme'
 import { createMenu, type Light, type Wish } from './menu'
@@ -66,9 +67,12 @@ interface Controls {
   link: HTMLElement
   menu: HTMLElement
   found: Found
+  /** "Hold still". */
+  still: HTMLElement
+  calm: Calm
 }
 
-export function connect(bear: BearScene, { projects, next, lamp, cat, news, link, menu, found }: Controls): void {
+export function connect(bear: BearScene, { projects, next, lamp, cat, news, link, menu, found, still, calm }: Controls): void {
   let waiting = 0
   let doing: Act = 'typing'
   /** Whether he's lifting because he thinks he's alone, and not because somebody asked. */
@@ -93,12 +97,11 @@ export function connect(bear: BearScene, { projects, next, lamp, cat, news, link
     waiting = window.setTimeout(() => act('typing'), PATIENCE)
   }
 
-  const calm = matchMedia('(prefers-reduced-motion: reduce)')
   const waitToBeAlone = () => {
     clearTimeout(alone)
     alone = window.setTimeout(() => {
       // Only if he'd otherwise be typing. Anything somebody asked him to do, he keeps doing.
-      if (doing !== 'typing' || drama || calm.matches || document.hidden) return
+      if (doing !== 'typing' || drama || calm.on || document.hidden) return
       act('lift')
       sneaking = true
       refresh()
@@ -129,7 +132,7 @@ export function connect(bear: BearScene, { projects, next, lamp, cat, news, link
   }
 
   const greet = () => {
-    if (calm.matches) return tell()
+    if (calm.on) return tell()
     if (doing !== 'typing' || drama) return
     act('greet')
     waiting = window.setTimeout(() => {
@@ -167,6 +170,19 @@ export function connect(bear: BearScene, { projects, next, lamp, cat, news, link
       if (event.detail > 0) button.blur()
     })
   }
+
+  // They only make sense now that he's here.
+  for (const button of [next, lamp, cat]) button.hidden = false
+
+  still.addEventListener('click', calm.toggle)
+  calm.listen(() => {
+    if (calm.on && (sneaking || doing === 'greet')) act('typing')
+    bear.change({ still: calm.on })
+    document.documentElement.toggleAttribute('data-still', calm.on)
+    still.hidden = calm.byDevice
+    still.textContent = calm.on ? 'Move again' : 'Hold still'
+    waitToBeAlone()
+  })
 
   bear.cover('bear', next)
   const ask = next.getAttribute('aria-label')!
@@ -266,7 +282,7 @@ export function connect(bear: BearScene, { projects, next, lamp, cat, news, link
   const things = createMenu(link, menu, grant, (open) => {
     makeRoom()
     if (!open) return
-    const behavior = calm.matches ? 'auto' : 'smooth'
+    const behavior = calm.on ? 'auto' : 'smooth'
     // On a phone it's a sheet at the bottom, so the room moves to right above it.
     if (upright.matches) {
       const above = window.innerHeight - menu.offsetHeight

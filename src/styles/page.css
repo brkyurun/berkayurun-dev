@@ -1,3 +1,17 @@
+/* Until the real font arrives: the device's own, stretched to the same letter width, so lines break in the same place. */
+@font-face {
+  font-family: 'Stand-in';
+  src: local('Courier New'), local('Liberation Mono'), local('Cousine'), local('Droid Sans Mono');
+  size-adjust: 103.3%;
+}
+
+@font-face {
+  font-family: 'Stand-in';
+  font-weight: 600;
+  src: local('Courier New Bold'), local('Courier New'), local('Liberation Mono Bold'), local('Droid Sans Mono');
+  size-adjust: 103.3%;
+}
+
 :root {
   color-scheme: light dark;
 
@@ -7,7 +21,7 @@
   --quiet: light-dark(#3b5a4f, #a9c2b4);
   --edge: clamp(1.5rem, 6.5vw, 7rem);
 
-  --typeface: 'Monaspace Xenon', 'Courier New', monospace;
+  --typeface: 'Monaspace Xenon', 'Stand-in', 'Courier New', monospace;
   --type-size: 1;
   --type-spacing: 1.55;
 
@@ -278,7 +292,7 @@ main {
   padding-top: 1.4rem;
 }
 
-#menu h3 {
+#menu h2 {
   margin-bottom: 0.4em;
 }
 
@@ -299,7 +313,7 @@ main {
 
 .chip {
   padding: 0.3em 0.7em;
-  border: 2px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  border: 2px solid color-mix(in srgb, var(--ink) 58%, transparent);
   background: none;
   color: inherit;
   font: 0.86rem / 1.4 var(--typeface);
@@ -377,7 +391,7 @@ main {
     inset: -0.8rem -1rem;
   }
 
-  #menu h3 {
+  #menu h2 {
     font-weight: 400;
     color: var(--quiet);
   }
@@ -456,6 +470,24 @@ main {
     position: fixed;
     inset: 0;
   }
+}
+
+/* High contrast mode takes away backgrounds, and with them the only sign of what's on. */
+@media (forced-colors: active) {
+  .chip:is([aria-pressed='true'], .here) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .label {
+    border: 1px solid;
+  }
+}
+
+:root[data-still] {
+  transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -116,7 +116,7 @@ export function createMenu(link: HTMLElement, panel: HTMLElement, wish: (wish: W
   for (const { name, rows } of groups) {
     const group = add(inside, 'section')
     group.setAttribute('aria-label', name)
-    add(group, 'h3', '', name)
+    add(group, 'h2', '', name)
     for (const items of rows) {
       const row = add(group, 'div', 'row')
       for (const item of items) {

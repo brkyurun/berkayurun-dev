@@ -20,6 +20,7 @@ import { createBear } from './model'
 import { poseAt, type Act } from './motion'
 import { attend, guestsAt, outsideAt, type Asked, type Guest, type Outside } from './outside'
 import { onHisWay } from './places'
+import { fresh, isDue, judge, levels, sharpnessFor } from './quality'
 import { createRoom, WALL } from './room'
 import { defaultSettings, type BearSettings } from './settings'
 import { settled, step } from './stage'
@@ -98,6 +99,7 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
   const renderer = new WebGLRenderer({ antialias: true, alpha: true })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = VSMShadowMap
+  renderer.shadowMap.autoUpdate = false
   renderer.domElement.setAttribute('aria-hidden', 'true')
   container.append(renderer.domElement)
 
@@ -116,9 +118,6 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
   sun.position.set(-2.2, 10, 4.6)
   sun.target.position.copy(CENTRE)
   sun.castShadow = true
-  sun.shadow.mapSize.set(1024, 1024)
-  sun.shadow.radius = 9
-  sun.shadow.blurSamples = 20
   sun.shadow.normalBias = 0.04
   // Any weaker, and a faint line shows where the wall meets the floor.
   sun.shadow.bias = -0.004
@@ -142,11 +141,13 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
   }
 
   const settings: BearSettings = { ...defaultSettings, ...start }
-  const calm = matchMedia('(prefers-reduced-motion: reduce)')
   const dark = matchMedia('(prefers-color-scheme: dark)')
 
   let time = 0
   let last = 0
+  let pace = fresh()
+  /** Pictures drawn since the shadows were. */
+  let sinceShadows = 0
   let frame = 0
   let inView = true
   /** 0 is day, 1 is night. */
@@ -168,7 +169,7 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
   /** The light outside as it's drawn. It turns golden gradually, also when somebody asks for a sunset. */
   let sunlight = outside
 
-  const isStill = () => settings.still || calm.matches
+  const isStill = () => settings.still
   const isNight = () => (settings.time === 'auto' ? dark.matches : settings.time === 'night')
 
   const light = (lamp: DirectionalLight | HemisphereLight, [day, dusk]: readonly [Mood, Mood], amount: number) => {
@@ -199,7 +200,8 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
     sky.color.lerp(GOLD, warmth * 0.25)
     shade.opacity = 0.17 + amount * 0.2
     const guests = guestsAt(time + luck, amount, asked, still)
-    room.apply(still ? 0 : time + luck, amount, sunlight, guests)
+    // Outside, everything just stops where it is.
+    room.apply(time + luck, amount, sunlight, guests)
     for (const guest of ['bird', 'star', 'ufo'] as const) {
       if (here.has(guest) === (guests[guest] !== null)) continue
       if (guests[guest] === null) here.delete(guest)
@@ -210,6 +212,11 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
     const what = still ? acting : { ...acting, notice: gaze.now }
     bear.apply(poseAt(time, { ...settings, still }, acting.held, what), acting, still ? 0 : time, amount)
     bear.setSad(noticed(marmot).sad)
+    // A single picture always gets its own shadows.
+    if (!frame || ++sinceShadows >= levels[level()]!.every) {
+      sinceShadows = 0
+      renderer.shadowMap.needsUpdate = true
+    }
     renderer.render(scene, camera)
     if (moved) {
       moved = false
@@ -237,6 +244,13 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
   const wanted = () => bearMust(marmot, acting.lid > 0) ?? doing
 
   const tick = (now: number) => {
+    if (!isDue(now - last)) {
+      frame = requestAnimationFrame(tick)
+      return
+    }
+    const before = level()
+    pace = judge(pace, now - last)
+    if (level() !== before) applyQuality()
     // A long gap means the page was busy. Carry on from here rather than leaping ahead.
     const passed = Math.min((now - last) / 1000, 0.1)
     time += passed
@@ -286,6 +300,7 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
     draw()
     if (!moving) return
     last = performance.now()
+    pace = fresh(pace.level)
     frame = requestAnimationFrame(tick)
   }
 
@@ -352,11 +367,29 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
     measureWay()
   }
 
+  const level = () => (settings.quality >= 0 ? settings.quality : pace.level)
+  const applyQuality = () => {
+    const { shadow, blur } = levels[level()]!
+    if (sun.shadow.mapSize.x !== shadow) {
+      sun.shadow.mapSize.set(shadow, shadow)
+      // As soft as before, on a smaller picture.
+      sun.shadow.radius = (9 * shadow) / 1024
+      sun.shadow.map?.dispose()
+      sun.shadow.map = null
+      sun.shadow.mapPass?.dispose()
+      sun.shadow.mapPass = null
+    }
+    sun.shadow.blurSamples = blur
+    const { clientWidth: width, clientHeight: height } = container
+    if (width === 0 || height === 0) return
+    renderer.setPixelRatio(sharpnessFor(level(), devicePixelRatio, width, height))
+    renderer.setSize(width, height)
+  }
+
   const resize = () => {
     const { clientWidth: width, clientHeight: height } = container
     if (width === 0 || height === 0) return
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
-    renderer.setSize(width, height)
+    applyQuality()
     frameHim()
     draw()
   }
@@ -374,7 +407,6 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
   watchSize.observe(container)
   watchSize.observe(stage)
   watchView.observe(stage)
-  calm.addEventListener('change', update)
   dark.addEventListener('change', update)
   document.addEventListener('visibilitychange', update)
 
@@ -386,6 +418,7 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
       // Whoever was still on the way doesn't come if the light turns out wrong after all.
       if (asked && isNight() === (asked.guest === 'bird')) asked = null
       bear.adjust(settings)
+      if ('quality' in next) applyQuality()
       frameHim()
       lookOutside()
       update()
@@ -436,7 +469,6 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
       clearInterval(catClock)
       watchSize.disconnect()
       watchView.disconnect()
-      calm.removeEventListener('change', update)
       dark.removeEventListener('change', update)
       document.removeEventListener('visibilitychange', update)
       clear(scene)

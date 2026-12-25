@@ -7,8 +7,8 @@ import { defaultSettings, type BearSettings } from './settings'
 const looks = { size: 1, spacing: 1.55 }
 
 export function openPanel(bear: BearScene): void {
-  // Day and night belong to the lamp, and the window to "Try things".
-  const { time: _, season: __, hour: ___, ...values }: BearSettings = { ...defaultSettings }
+  // Day and night belong to the lamp, the window to "Try things", and holding still has its own link.
+  const { time: _, season: __, hour: ___, still: ____, ...values }: BearSettings = { ...defaultSettings }
   const root = document.documentElement
   const show = () => {
     root.style.setProperty('--type-size', String(looks.size))
@@ -28,7 +28,7 @@ export function openPanel(bear: BearScene): void {
   him.add(values, 'headSize', 0.8, 1.25, 0.01).name('Head size')
   him.add(values, 'angle', -50, 50, 1).name('Viewing angle')
   him.add(values, 'height', 0, 30, 1).name('Looking down')
-  him.add(values, 'still').name('Still')
+  him.add(values, 'quality', { 'As the device needs': -1, Full: 0, 'Softer shadows': 1, 'Less sharp': 2 }).name('Quality')
   him.close()
   gui.onChange(show)
   gui.add({ reset: () => gui.reset() }, 'reset').name('Start again')

@@ -15,8 +15,10 @@ export interface BearSettings {
   angle: number
   /** How far we look down on him, in degrees. */
   height: number
-  /** Holds one friendly pose, for people who have animations turned off. */
+  /** Holds one friendly pose. See `calm.ts` for when. */
   still: boolean
+  /** Which step of `quality.ts` to draw at. Below 0 it depends on how well the device keeps up. */
+  quality: number
   /** Day or night. `auto` follows the visitor's device. */
   time: 'auto' | 'day' | 'night'
   /** What's outside the window. `auto` follows the calendar. */
@@ -34,6 +36,7 @@ export const defaultSettings: BearSettings = {
   angle: 24,
   height: 10,
   still: false,
+  quality: -1,
   time: 'auto',
   season: 'auto',
   hour: -1,

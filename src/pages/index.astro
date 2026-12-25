@@ -56,9 +56,9 @@ const share = new URL('/share.png', Astro.site)
             <img class="still" src="/still-day.webp" alt="" />
           </picture>
         </noscript>
-        <button id="next" class="cover" type="button" aria-label="See what else the bear can do"></button>
-        <button id="lamp" class="cover" type="button" aria-label="Switch between day and night"></button>
-        <button id="cat" class="cover" type="button" aria-label="Disturb Marmot"><span class="label">Disturb Marmot</span></button>
+        <button id="next" class="cover" type="button" hidden aria-label="See what else the bear can do"></button>
+        <button id="lamp" class="cover" type="button" hidden aria-label="Switch between day and night"></button>
+        <button id="cat" class="cover" type="button" hidden aria-label="Disturb Marmot"><span class="label">Disturb Marmot</span></button>
         <p id="news" class="unseen" role="status"></p>
       </div>
 
@@ -88,6 +88,7 @@ const share = new URL('/share.png', Astro.site)
         </p>
         <p class="more">
           <button id="time" class="link" type="button" hidden>Switch to night</button>
+          <button id="still" class="link" type="button" hidden>Hold still</button>
           <button id="try" class="link" type="button" aria-expanded="false" aria-controls="menu">Try things</button>
         </p>
         <div id="menu" role="group" aria-label="Try things" hidden></div>
@@ -97,6 +98,7 @@ const share = new URL('/share.png', Astro.site)
 </html>
 
 <script>
+  import { createCalm } from '../calm'
   import { createFound } from '../found'
   import { now, onTime, switchTime } from '../theme'
 
@@ -116,28 +118,29 @@ const share = new URL('/share.png', Astro.site)
   const news = document.querySelector<HTMLElement>('#news')
   const link = document.querySelector<HTMLElement>('#try')
   const menu = document.querySelector<HTMLElement>('#menu')
-  if (container && stage && next && lamp && cat && news && link && menu) {
-    const [{ startBear }, { connect }] = await Promise.all([import('../bear/scene'), import('../bear/connect')])
-    let bear
+  const still = document.querySelector<HTMLElement>('#still')
+  if (container && stage && next && lamp && cat && news && link && menu && still) {
+    const calm = createCalm(matchMedia('(prefers-reduced-motion: reduce)'))
     try {
+      const [{ startBear }, { connect }] = await Promise.all([import('../bear/scene'), import('../bear/connect')])
       // He has to know from the start, or he plays a whole sunset for people who chose night on an earlier visit.
-      bear = startBear(container, stage, { time: now() })
-    } catch {
-      // This browser can't draw him, so it shows a picture of him instead.
-      const still = new Image()
-      still.className = 'still'
-      still.alt = ''
-      onTime((current) => (still.src = `/still-${current}.webp`))
-      stage.replaceChildren(still)
+      const bear = startBear(container, stage, { time: now(), still: calm.on })
+      const projects = document.querySelectorAll<HTMLElement>('[data-act]')
+      connect(bear, { projects, next, lamp, cat, news, link, menu, found: createFound(), still, calm })
+      if (import.meta.env.DEV) {
+        const { openPanel } = await import('../bear/panel')
+        openPanel(bear)
+      }
+    } catch (error) {
+      // This browser can't draw him, or he got lost on a bad connection. Here's a picture of him instead.
+      const picture = new Image()
+      picture.className = 'still'
+      picture.alt = ''
+      onTime((current) => (picture.src = `/still-${current}.webp`))
+      stage.replaceChildren(picture)
       stage.setAttribute('role', 'img')
       stage.setAttribute('aria-label', container.getAttribute('aria-label') ?? '')
-      throw new Error('The bear needs WebGL, which this browser has switched off.')
-    }
-    const projects = document.querySelectorAll<HTMLElement>('[data-act]')
-    connect(bear, { projects, next, lamp, cat, news, link, menu, found: createFound() })
-    if (import.meta.env.DEV) {
-      const { openPanel } = await import('../bear/panel')
-      openPanel(bear)
+      throw error
     }
   }
 </script>
