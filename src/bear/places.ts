@@ -18,6 +18,18 @@ export const SHAKER: Point = [2.04, DESK, 0.8]
 export const SPARE: Point = [-0.72, 0.13, 0.5]
 /** Where the cat sleeps: under the empty end of the desk, by the table's foot. */
 export const CAT: Point = [1.56, 0, 0.84]
+/** Which way he walks out, in radians: to our right and a little forwards, between the table's feet. */
+export const CAT_WALK = 0.21
+/** Where he is after walking this far from his spot. */
+export const onHisWay = (far: number): Point => [
+  CAT[0] + Math.cos(CAT_WALK) * far,
+  0,
+  CAT[2] + Math.sin(CAT_WALK) * far,
+]
+/** Roughly which side we stand on, in radians, for when he stares at us. */
+export const CAMERA_SIDE = 0.42
+/** Where the laptop is while he works, how far its lid leans back, and the lid's hinge, measured on the laptop. */
+export const LAPTOP = { z: 0.85, open: 0.36, hinge: { y: 0.05, z: 0.27 } }
 /** How far he pushes his chair back to play. */
 export const SCOOT = 0.42
 

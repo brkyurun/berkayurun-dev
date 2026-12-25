@@ -120,6 +120,8 @@ const pictures: Record<Act, (box: Box, time: number) => void> = {
   // He only pretends to work, so the laptop still shows his code.
   lift: code,
   greet: code,
+  // Shut, so nobody sees it.
+  mope: code,
   guitar: grooveTools,
   phone: relay,
   wave: website,

@@ -14,10 +14,12 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
-import { catAt, createCat } from './cat'
+import { createCat } from './cat'
+import { arrive, asleep, bearMust, disturb, elsewhere, follow, marmotAt, noticed, pass, type Marmot, type Way } from './marmot'
 import { createBear } from './model'
 import { poseAt, type Act } from './motion'
 import { outsideAt, type Outside } from './outside'
+import { onHisWay } from './places'
 import { createRoom, WALL } from './room'
 import { defaultSettings, type BearSettings } from './settings'
 import { settled, step } from './stage'
@@ -30,8 +32,8 @@ const ROOM = { halfWidth: 1.98, halfHeight: 2.42 }
 const GOLD = new Color('#ffb27a')
 /** Milliseconds between looks at the clock and the calendar. */
 const MINUTE = 60_000
-/** Milliseconds the cat looks at whoever disturbed it. */
-const GLARE = 2200
+/** Milliseconds between checks on Marmot while nothing moves. */
+const SECOND = 1000
 /** Seconds for day to turn into night, or back. */
 const DUSK = 1.1
 
@@ -52,15 +54,19 @@ const moods = {
   fill: [mood('#ffe3cf', 0.7), mood('#ffb98c', 0.75)],
 } as const
 
+type Pressable = 'bear' | 'lamp' | 'cat'
+
 export interface BearScene {
   settings: Readonly<BearSettings>
   change(next: Partial<BearSettings>): void
   /** Changes what he's doing. */
   act(next: Act): void
-  /** The cat opens one eye for a moment. */
+  /** Presses Marmot, or the spot where he used to be. How he takes it depends on how often he's been pressed. */
   disturbCat(): void
+  /** Hears about it whenever Marmot starts something else or his patience changes, and once right away. */
+  onMarmot(listener: (marmot: Marmot) => void): void
   /** Lays an element over the bear, the lamp or the cat, wherever they are on the page, so each can be pressed. */
-  cover(thing: 'bear' | 'lamp' | 'cat', element: HTMLElement): void
+  cover(thing: Pressable, element: HTMLElement): void
   /** Draws one exact moment, in seconds. Used for checking. */
   drawAt(time: number): void
   /** What he's drawn on. Its picture only lasts until the browser next paints. */
@@ -144,8 +150,12 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
   let outside: Outside = outsideAt(new Date())
   /** Every visit starts at a different moment outside, so who sees the bird, or anything rarer, is up to luck. */
   let luck = Math.random() * 20_000
-  let catAwake = false
-  let catTimer = 0
+  let marmot: Marmot = asleep
+  let way: Way = { peek: 2, gone: 3 }
+  let gaze = elsewhere
+  /** He sulks a little to the side of where he sleeps, and his pressable area goes with him. */
+  let moved = false
+  let hear: (marmot: Marmot) => void = () => {}
 
   const isStill = () => settings.still || calm.matches
   const isNight = () => (settings.time === 'auto' ? dark.matches : settings.time === 'night')
@@ -154,6 +164,15 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
     lamp.color.lerpColors(day.color, dusk.color, amount)
     lamp.intensity = day.intensity + (dusk.intensity - day.intensity) * amount
     if (lamp instanceof HemisphereLight) lamp.groundColor.lerpColors(day.ground!, dusk.ground!, amount)
+  }
+
+  const covers = new Map<HTMLElement, { thing: Pressable; box: Box3 }>()
+  /** The space something takes up right now. */
+  const around = (thing: Pressable) => {
+    const box = new Box3()
+    const parts = thing === 'bear' ? ['head', 'body', 'legs'] : [thing]
+    for (const name of parts) box.expandByObject(scene.getObjectByName(name)!)
+    return box
   }
 
   const draw = () => {
@@ -169,17 +188,37 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
     sky.color.lerp(GOLD, warmth * 0.25)
     shade.opacity = 0.17 + amount * 0.2
     room.apply(still ? 0 : time + luck, amount, outside)
-    cat.apply(catAt(still ? 0 : time), catAwake)
-    bear.apply(poseAt(time, { ...settings, still }, acting.held, acting), acting, still ? 0 : time, amount)
+    cat.apply(marmotAt(marmot, still ? 0 : time, way))
+    const what = still ? acting : { ...acting, notice: gaze.now }
+    bear.apply(poseAt(time, { ...settings, still }, acting.held, what), acting, still ? 0 : time, amount)
+    bear.setSad(noticed(marmot).sad)
     renderer.render(scene, camera)
+    if (moved) {
+      moved = false
+      for (const [element, { thing }] of covers) if (thing === 'cat') covers.set(element, { thing, box: around(thing) })
+      placeCovers()
+    }
   }
+
+  const setMarmot = (next: Marmot) => {
+    const news = next.doing !== marmot.doing || next.temper !== marmot.temper
+    marmot = next
+    if (!news) return
+    moved = marmot.doing === 'sleeping' || marmot.doing === 'sulking'
+    hear(marmot)
+  }
+
+  /** What he's asked to do, unless Marmot has left. Then nothing else matters. */
+  const wanted = () => bearMust(marmot, acting.lid > 0) ?? doing
 
   const tick = (now: number) => {
     // A long gap means the page was busy. Carry on from here rather than leaping ahead.
     const passed = Math.min((now - last) / 1000, 0.1)
     time += passed
     night = isNight() ? Math.min(1, night + passed / DUSK) : Math.max(0, night - passed / DUSK)
-    acting = step(acting, doing, passed)
+    setMarmot(pass(marmot, passed, way, acting.held.greet > 0.5))
+    acting = step(acting, wanted(), passed)
+    gaze = follow(gaze, noticed(marmot).look, passed)
     last = now
     draw()
     frame = requestAnimationFrame(tick)
@@ -194,10 +233,20 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
   }
   const clock = window.setInterval(lookOutside, MINUTE)
 
+  /** While nothing moves, Marmot still calms down and comes back. He just does it between two pictures. */
+  const catClock = window.setInterval(() => {
+    if (frame) return
+    setMarmot(arrive(pass(marmot, SECOND / 1000, way, false)))
+    acting = settled(wanted())
+    if (!document.hidden && inView) draw()
+  }, SECOND)
+
   /** Skips to the end of any change under way. */
   const settle = () => {
     night = isNight() ? 1 : 0
-    acting = settled(doing)
+    setMarmot(arrive(marmot))
+    acting = settled(wanted())
+    gaze = elsewhere
   }
 
   const update = () => {
@@ -211,13 +260,12 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
     frame = requestAnimationFrame(tick)
   }
 
-  const covers = new Map<HTMLElement, Box3>()
   /** Keeps the pressable areas over what they belong to. */
   const placeCovers = () => {
     const whole = container.getBoundingClientRect()
     const part = stage.getBoundingClientRect()
     camera.updateMatrixWorld()
-    for (const [element, box] of covers) {
+    for (const [element, { box }] of covers) {
       const across: number[] = []
       const down: number[] = []
       for (const x of [box.min.x, box.max.x]) {
@@ -237,7 +285,19 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
         width: `${Math.max(...across) - left}px`,
         height: `${Math.max(...down) - top}px`,
       })
+      // From its middle to the edge of the page, so a label can stay inside it.
+      const middle = (left + Math.max(...across)) / 2
+      element.style.setProperty('--space', `${Math.max(0, part.width - middle - 10)}px`)
     }
+  }
+
+  /** Finds how far Marmot has to walk to leave the picture, which depends on how wide the page is. */
+  const measureWay = () => {
+    camera.updateMatrixWorld()
+    const shown = (far: number) => new Vector3(...onHisWay(far)).project(camera).x < 1
+    let edge = 0
+    while (edge < 14 && shown(edge)) edge += 0.05
+    way = { peek: Math.max(0.3, edge + 0.12), gone: edge + 0.95 }
   }
 
   const frameHim = () => {
@@ -260,6 +320,7 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
     camera.aspect = width / height
     camera.setViewOffset(width, height, -right, -down, width, height)
     placeCovers()
+    measureWay()
   }
 
   const resize = () => {
@@ -304,19 +365,17 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
       if (!frame) update()
     },
     disturbCat() {
-      clearTimeout(catTimer)
-      catAwake = true
+      // While nothing moves, his clock only ticks once a second, which is too slow to tell a double click.
+      setMarmot(frame ? disturb(marmot) : arrive(disturb({ ...marmot, since: 1 })))
+      if (!frame) acting = settled(wanted())
       if (!frame) draw()
-      catTimer = window.setTimeout(() => {
-        catAwake = false
-        if (!frame) draw()
-      }, GLARE)
+    },
+    onMarmot(listener) {
+      hear = listener
+      hear(marmot)
     },
     cover(thing, element) {
-      const box = new Box3()
-      const parts = thing === 'bear' ? ['head', 'body', 'legs'] : [thing]
-      for (const name of parts) box.expandByObject(scene.getObjectByName(name)!)
-      covers.set(element, box)
+      covers.set(element, { thing, box: around(thing) })
       placeCovers()
     },
     drawAt(moment) {
@@ -329,8 +388,8 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
     },
     stop() {
       cancelAnimationFrame(frame)
-      clearTimeout(catTimer)
       clearInterval(clock)
+      clearInterval(catClock)
       watchSize.disconnect()
       watchView.disconnect()
       calm.removeEventListener('change', update)

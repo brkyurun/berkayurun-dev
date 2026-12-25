@@ -3,16 +3,24 @@
 // Plain rules without three.js, so they can be tested.
 
 import type { Act, Acts } from './motion'
+import { wipeAt } from './tears'
 
 export interface Stage {
   /** What he's doing, or on his way to. */
   doing: Act
-  /** How far his paws are into each thing, 0 to 1. Only one is ever above 0. When none is, his arms are out of the way. */
+  /**
+   * How far his paws are into each thing, 0 to 1. Together never more than 1. Whatever is missing from 1
+   * is spent with his arms out of the way.
+   */
   held: Acts
   /** The laptop: 0 faces him, 1 faces us. */
   turned: number
   /** His chair: 0 is at the desk, 1 is pushed back to make room for the guitar. */
   back: number
+  /** The laptop's lid: 0 is open, 1 is shut. He only shuts it when he has no heart to work. */
+  lid: number
+  /** Seconds he has been sitting there missing Marmot. */
+  sat: number
   /** How far he is through checking that nobody's watching, 0 to 1. He does that before he lifts. */
   look: number
   /** How much he has stopped working to do so, 0 to 1. */
@@ -26,17 +34,22 @@ export interface Stage {
 /** Seconds each part takes. */
 const PICK_UP = 0.42
 const PUT_DOWN = 0.2
+/** Going straight from one thing to the next, when nothing on the desk has to move. */
+const ACROSS = 0.5
+/** Nothing about moping is quick. */
+const SLOWLY = 0.65
 const TURN = 0.75
 const SCOOT_TIME = 0.5
+const LID = 1.3
 /** One good look to each side. */
 const LOOK = 2.4
 const ALERT = 0.25
 const GREETING = 0.95
 
-const none: Acts = { typing: 0, guitar: 0, phone: 0, wave: 0, lift: 0, greet: 0 }
+const none: Acts = { typing: 0, guitar: 0, phone: 0, wave: 0, lift: 0, greet: 0, mope: 0 }
 
 /** Whether the laptop faces him while he does this. */
-const facesHim = (act: Act) => act === 'typing' || act === 'lift' || act === 'greet'
+const facesHim = (act: Act) => act === 'typing' || act === 'lift' || act === 'greet' || act === 'mope'
 
 /** Everything in place, with nothing left to change. */
 export function settled(act: Act): Stage {
@@ -46,6 +59,8 @@ export function settled(act: Act): Stage {
     held: { ...none, [act]: 1 },
     turned: facesHim(act) ? 0 : 1,
     back: act === 'guitar' ? 1 : 0,
+    lid: act === 'mope' ? 1 : 0,
+    sat: 0,
     look: lifting,
     alert: lifting,
     greeting: act === 'greet' ? 1 : 0,
@@ -55,9 +70,10 @@ export function settled(act: Act): Stage {
 
 export function step(stage: Stage, doing: Act, seconds: number): Stage {
   const held = { ...stage.held }
-  let { turned, back, look, alert, greeting, screen } = stage
+  let { turned, back, lid, sat, look, alert, greeting, screen } = stage
   const goal = facesHim(doing) ? 0 : 1
   const seat = doing === 'guitar' ? 1 : 0
+  const cover = doing === 'mope' ? 1 : 0
   const towards = (from: number, to: number, time: number) =>
     to > from ? Math.min(to, from + seconds / time) : Math.max(to, from - seconds / time)
 
@@ -67,22 +83,35 @@ export function step(stage: Stage, doing: Act, seconds: number): Stage {
   const next = waiting ? 'typing' : doing
   const busy = (Object.keys(held) as Act[]).find((act) => act !== next && held[act] > 0)
 
-  if (busy) {
-    held[busy] = Math.max(0, held[busy] - seconds / PUT_DOWN)
-  } else if (turned !== goal || back !== seat) {
+  // Only once his paws are together, or he'd reach for his eyes while getting up.
+  if (held.mope === 1) sat += seconds
+  // Nothing hurries him while he's wiping his eyes.
+  const wiping = held.mope === 1 && wipeAt(sat).amount > 0
+
+  if (wiping && next !== 'mope') {
+    // He finishes that first.
+  } else if (busy && busy !== 'mope' && next !== 'mope' && facesHim(busy) && facesHim(next) && turned === 0 && back === 0 && lid === 0) {
+    held[busy] = Math.max(0, held[busy] - seconds / ACROSS)
+    held[next] = Math.min(1, held[next] + seconds / ACROSS)
+  } else if (busy) {
+    held[busy] = Math.max(0, held[busy] - seconds / (busy === 'mope' ? SLOWLY : PUT_DOWN))
+  } else if (turned !== goal || back !== seat || lid !== cover) {
     // He may have been interrupted, so his paws are empty before the laptop or his chair moves.
-    if (held[next] > 0) held[next] = Math.max(0, held[next] - seconds / PUT_DOWN)
+    if (held[next] > 0) held[next] = Math.max(0, held[next] - seconds / (next === 'mope' ? SLOWLY : PUT_DOWN))
+    // The lid opens before anything else moves, and shuts once everything is back in its place.
+    else if (lid > cover || (turned === goal && back === seat)) lid = towards(lid, cover, LID)
     else {
       turned = towards(turned, goal, TURN)
       back = towards(back, seat, SCOOT_TIME)
     }
   } else if (held[next] < 1) {
-    held[next] = Math.min(1, held[next] + seconds / PICK_UP)
+    held[next] = Math.min(1, held[next] + seconds / (next === 'mope' ? SLOWLY : PICK_UP))
   } else if (doing === 'lift') {
     look = towards(look, 1, LOOK)
   } else if (doing === 'greet') {
     greeting = towards(greeting, 1, GREETING)
   }
+  if (held.mope === 0) sat = 0
   if (doing !== 'greet' && held.greet === 0) greeting = towards(greeting, 0, GREETING)
 
   alert = towards(alert, doing === 'lift' && look > 0 ? 1 : 0, ALERT)
@@ -92,5 +121,5 @@ export function step(stage: Stage, doing: Act, seconds: number): Stage {
   // The picture changes while the lid is shut, or once his paws are empty.
   if (turned < 0.5) screen = 'typing'
   else if (!busy && !facesHim(doing)) screen = doing
-  return { doing, held, turned, back, look, alert, greeting, screen }
+  return { doing, held, turned, back, lid, sat, look, alert, greeting, screen }
 }

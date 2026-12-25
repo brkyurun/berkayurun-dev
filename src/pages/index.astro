@@ -47,7 +47,7 @@ const share = new URL('/share.png', Astro.site)
         <div
           id="bear"
           role="img"
-          aria-label="A small blocky bear smiling as he types on a laptop, his feet swinging under the desk. There's a window behind him, a lamp beside him an orange cat called Marmot asleep on the floor, and a green bottle labelled Mooscle Water on the desk."
+          aria-label="A small blocky bear smiling as he types on a laptop, his feet swinging under the desk. There's a window behind him, a lamp beside him, an orange cat called Marmot asleep on the floor, and a green bottle labelled Mooscle Water on the desk."
         >
         </div>
         <noscript>
@@ -58,7 +58,8 @@ const share = new URL('/share.png', Astro.site)
         </noscript>
         <button id="next" class="cover" type="button" aria-label="See what else the bear can do"></button>
         <button id="lamp" class="cover" type="button" aria-label="Switch between day and night"></button>
-        <button id="cat" class="cover" type="button" aria-label="Disturb Marmot, the cat"></button>
+        <button id="cat" class="cover" type="button" aria-label="Disturb Marmot"><span class="label">Disturb Marmot</span></button>
+        <p id="news" class="unseen" role="status"></p>
       </div>
 
       <div class="rest">
@@ -107,7 +108,8 @@ const share = new URL('/share.png', Astro.site)
   const next = document.querySelector<HTMLElement>('#next')
   const lamp = document.querySelector<HTMLElement>('#lamp')
   const cat = document.querySelector<HTMLElement>('#cat')
-  if (container && stage && next && lamp && cat) {
+  const news = document.querySelector<HTMLElement>('#news')
+  if (container && stage && next && lamp && cat && news) {
     const [{ startBear }, { connect }] = await Promise.all([import('../bear/scene'), import('../bear/connect')])
     let bear
     try {
@@ -124,7 +126,7 @@ const share = new URL('/share.png', Astro.site)
       stage.setAttribute('aria-label', container.getAttribute('aria-label') ?? '')
       throw new Error('The bear needs WebGL, which this browser has switched off.')
     }
-    connect(bear, { projects: document.querySelectorAll<HTMLElement>('[data-act]'), next, lamp, cat })
+    connect(bear, { projects: document.querySelectorAll<HTMLElement>('[data-act]'), next, lamp, cat, news })
     if (import.meta.env.DEV) {
       const { openPanel } = await import('../bear/panel')
       openPanel(bear)

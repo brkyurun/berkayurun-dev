@@ -177,6 +177,95 @@ main {
   outline-offset: 2px;
 }
 
+/* A small sign above Marmot that says what pressing him does. */
+.label {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  /* In the middle, unless that would push it off the side of the page. */
+  translate: min(-50%, calc(var(--space, 50vw) - 100%)) 4px;
+  padding: 0.3em 0.7em;
+  background: var(--ink);
+  color: var(--wall);
+  font: 600 0.82rem / 1.4 var(--typeface);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.16s,
+    translate 0.16s;
+}
+
+/* Two squares, getting smaller, that point at him. */
+.cover:has(.label)::before,
+.cover:has(.label)::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  width: 12px;
+  height: 6px;
+  margin-left: -6px;
+  background: var(--ink);
+  opacity: 0;
+  translate: 0 4px;
+  pointer-events: none;
+  transition:
+    opacity 0.16s,
+    translate 0.16s;
+}
+
+.cover:has(.label)::after {
+  bottom: 100%;
+  width: 4px;
+  margin-left: -2px;
+}
+
+.cover:is(:focus-visible, [data-tell], .empty):not(.busy) .label {
+  opacity: 1;
+  translate: min(-50%, calc(var(--space, 50vw) - 100%)) 0;
+}
+
+.cover:is(:focus-visible, [data-tell], .empty):not(.busy)::before,
+.cover:is(:focus-visible, [data-tell], .empty):not(.busy)::after {
+  opacity: 1;
+  translate: 0 0;
+}
+
+@media (hover: hover) {
+  .cover:hover:not(.busy) .label {
+    opacity: 1;
+    translate: min(-50%, calc(var(--space, 50vw) - 100%)) 0;
+  }
+
+  .cover:hover:not(.busy)::before,
+  .cover:hover:not(.busy)::after {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* The bear gets a moment to take it in first. */
+.cover.empty .label,
+.cover.empty::before,
+.cover.empty::after {
+  transition-delay: 1.8s;
+}
+
+.cover.busy {
+  cursor: default;
+}
+
+/* Only for screen readers. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .rest {
   padding-bottom: 4rem;
 }

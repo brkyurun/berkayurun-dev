@@ -6,7 +6,7 @@ import { settled, step as change, type Stage } from './stage'
 const step = 1 / 120
 const times = Array.from({ length: 180 / step }, (_, i) => i * step)
 const poses = times.map((time) => poseAt(time, defaultSettings))
-const all: Act[] = ['typing', 'guitar', 'phone', 'wave', 'lift', 'greet']
+const all: Act[] = ['typing', 'guitar', 'phone', 'wave', 'lift', 'greet', 'mope']
 
 /** How far a paw moves between two poses. */
 const moved = (a: Pose, b: Pose, paw: 'leftPaw' | 'rightPaw') =>
@@ -97,11 +97,20 @@ it('is halfway between two things when he is halfway through changing', () => {
   })
 })
 
-it('bends his elbow before his paw reaches the guitar, and never otherwise', () => {
+it('has his elbow round the guitar before his paw gets there', () => {
   const reaching = poseAt(3, defaultSettings, { ...only('guitar'), guitar: 0.7 })
-  expect(reaching.leftElbow.amount).toBe(1)
-  for (const act of ['typing', 'phone', 'wave'] as const) {
-    expect(poseAt(3, defaultSettings, only(act)).leftElbow.amount).toBe(0)
+  expect(reaching.leftArm).toEqual(poseAt(3, defaultSettings, only('guitar')).leftArm)
+})
+
+it('keeps his other paw on the keys while he says hello or lifts', () => {
+  for (const act of ['greet', 'lift'] as const) {
+    let stage = settled('typing')
+    for (let passed = 0; passed < 6; passed += step) {
+      stage = change(stage, act, step)
+      const [, y, z] = poseAt(3, defaultSettings, stage.held, stage).leftPaw
+      expect(y).toBeGreaterThanOrEqual(KEYS.y - 1e-9)
+      expect(z).toBeCloseTo(KEYS.z)
+    }
   }
 })
 

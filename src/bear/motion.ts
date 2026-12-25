@@ -1,23 +1,32 @@
 // Every movement as a plain function of time. No three.js here, so it can be tested.
 // Nothing is remembered between frames: the same moment always gives the same pose.
 
-import { DESK, onGuitar, PHONE, SCOOT, type Point } from './places'
+import { DESK, LAPTOP, onGuitar, PHONE, SCOOT, type Point } from './places'
+import type { Notice } from './marmot'
 import type { BearSettings } from './settings'
+import { sniff, tearsAt, wipeAt, type Tears, type Wipe } from './tears'
 
 /** What he can be doing. */
-export type Act = 'typing' | 'guitar' | 'phone' | 'wave' | 'lift' | 'greet'
+export type Act = 'typing' | 'guitar' | 'phone' | 'wave' | 'lift' | 'greet' | 'mope'
 /** How far his paws are into each thing, 0 to 1. Whatever is missing from 1 is spent with his arms out of the way. */
 export type Acts = Readonly<Record<Act, number>>
 
-export const only = (act: Act): Acts => ({ typing: 0, guitar: 0, phone: 0, wave: 0, lift: 0, greet: 0, [act]: 1 })
+export const only = (act: Act): Acts => ({ typing: 0, guitar: 0, phone: 0, wave: 0, lift: 0, greet: 0, mope: 0, [act]: 1 })
+
+/** Left and right are as we see him. Everything is across, up and forwards. */
+export interface Arm {
+  /** Which way his elbow points. Where it ends up depends on that, and on how long his arm is. */
+  elbow: Point
+  /** How far his shoulder moves along. */
+  shoulder: Point
+}
 
 export interface Pose {
   /** Where the middle of each paw is. Left and right are as we see him. */
   leftPaw: Point
   rightPaw: Point
-  /** Where each elbow goes when that arm is bent, and how much it is, 0 to 1. */
-  leftElbow: { at: Point; amount: number }
-  rightElbow: { at: Point; amount: number }
+  leftArm: Arm
+  rightArm: Arm
   /** Swing of each lower leg in radians. Positive is towards us. */
   leftFoot: number
   rightFoot: number
@@ -33,6 +42,9 @@ export interface Pose {
   back: number
   /** -1 (breathed out) to 1 (breathed in). */
   breath: number
+  tears: Tears
+  /** His right paw, on our left, on its way to his eyes. */
+  wipe: Wipe
 }
 
 type MotionSettings = Pick<BearSettings, 'typingSpeed' | 'footSwing' | 'footSpeed' | 'still'>
@@ -116,11 +128,13 @@ export function buzz(time: number): number {
   return since < 0.4 ? 1 - since / 0.4 : 0
 }
 
-/** Beside the guitar, so his arm goes round it. */
-const STRUMMING_ELBOW: Point = [-0.64, 2.12, 0.52]
-/** Tucked in at his side and well behind the desk, where a curl should start. Good form matters. */
-const LIFTING_ELBOW: Point = [0.8, 2.02, -0.12]
-const FOREARM = 0.42
+/**
+ * Good form matters: his shoulder goes back, and his elbow stays at his side while only his forearm moves.
+ * Shoulder, elbow and paw are all equally far out, so the dumbbell stays level.
+ */
+const LIFTING_ELBOW: Point = [0.67, 1.79, -0.19]
+/** From his elbow to the middle of his paw, in the room. */
+const FOREARM = 0.544
 
 /** How high the dumbbell is, 0 to 1. Up a little faster than down. */
 function curl(time: number): number {
@@ -163,11 +177,33 @@ function turnToUs(greeting: number): number {
   return windUp + smooth(0.18, 0.72, greeting)
 }
 
-/** Where his elbow is when he waves: out to the side, clear of his head even when it's turned. */
-const WAVING_ELBOW: Point = [1.02, 2.3, 0.12]
+/** How far his head hangs while he misses Marmot, in radians. */
+const DOWN = 0.23
 
-/** What the paws would reach for if he were only doing this one thing. */
-function reach(act: Act, time: number, speed: number, alert: number): [Point, Point] {
+/** Where his elbow is when he waves: out to the side, clear of his head even when it's turned. */
+const WAVING_ELBOW: Point = [1, 2.35, 0.11]
+
+/** How far he turns his face into his paw, in radians. */
+const INTO_PAW = 0.6
+/** For people who have animations turned off: wet eyes, and a single tear. */
+const ONE_TEAR: Tears = { full: [1, 1], run: [0, 0.8] }
+/** His paws together on the shut laptop, in front of him. */
+export const TOGETHER: Point = [0, DESK + 0.25, 0.9]
+
+/** How far the lid is down, once he has hold of it. He reaches for it first, and lets go after. */
+export const lidDown = (lid: number) => smooth(0.24, 0.8, lid)
+
+/** Where his paw holds the lid: by its side, partway up. */
+function onLid(lid: number): Point {
+  const down = lidDown(lid)
+  const angle = LAPTOP.open + (-Math.PI / 2 - LAPTOP.open) * down
+  const { y, z } = LAPTOP.hinge
+  // It never goes lower than the desk lets it.
+  return [0.62, Math.max(DESK + 0.17, DESK + y + Math.cos(angle) * 0.34), LAPTOP.z + z + Math.sin(angle) * 0.34]
+}
+
+/** What the paws would reach for if he were only doing this one thing. `into` is how far he is into it, 0 to 1. */
+function reach(act: Act, time: number, speed: number, alert: number, into: number): [Point, Point] {
   const [x, y, z] = PHONE
   switch (act) {
     case 'typing': {
@@ -181,7 +217,7 @@ function reach(act: Act, time: number, speed: number, alert: number): [Point, Po
     case 'guitar':
       // One paw strums in front, down across the strings and back. The other holds the neck.
       return [
-        onGuitar(0.06, 0.04 + Math.cos((time * Math.PI * 2) / STRUM) * 0.05, 0.21),
+        onGuitar(-0.02, 0.04 + Math.cos((time * Math.PI * 2) / STRUM) * 0.05, 0.21),
         onGuitar(fret(time), -0.07, 0.15),
       ]
     case 'phone':
@@ -201,26 +237,58 @@ function reach(act: Act, time: number, speed: number, alert: number): [Point, Po
           WAVING_ELBOW[2] + 0.04,
         ],
       ]
+    case 'mope':
+      return [
+        [TOGETHER[0] - 0.1, TOGETHER[1], TOGETHER[2]],
+        [TOGETHER[0] + 0.1, TOGETHER[1], TOGETHER[2]],
+      ]
     case 'lift': {
-      const height = curl(time)
-      const angle = -1.05 + height * 2.05
+      // He takes hold of it halfway up, wherever the music is, and then finds his rhythm.
+      const height = 0.55 + (curl(time) - 0.55) * smooth(0.6, 1, into)
+      const angle = -0.2 + height * 1.02
       // The last bit is hard, so his arm shakes.
       const shake = height * Math.sin(time * 46) * 0.005
       const [ex, ey, ez] = LIFTING_ELBOW
       return [
         // One paw stays on the keys. He's working, honestly.
         [-KEYS.x, KEYS.y, KEYS.z],
-        [ex + 0.1, ey + Math.sin(angle) * FOREARM + shake, ez + Math.cos(angle) * FOREARM],
+        [ex, ey + Math.sin(angle) * FOREARM + shake, ez + Math.cos(angle) * FOREARM],
       ]
     }
   }
 }
 
-/** Paws tucked under his chin while the laptop turns, out of its way. */
+/** Paws up at his sides while the laptop turns, out of its way. */
 const CLEAR: readonly [Point, Point] = [
-  [-0.3, 2.24, 0.4],
-  [0.3, 2.24, 0.4],
+  [-0.62, 2.2, 0.29],
+  [0.62, 2.2, 0.29],
 ]
+
+const still: Point = [0, 0, 0]
+const both = (elbow: Point, shoulder = still): [Arm, Arm] => [
+  { elbow: [-elbow[0], elbow[1], elbow[2]], shoulder: [-shoulder[0], shoulder[1], shoulder[2]] },
+  { elbow, shoulder },
+]
+const working = both([1, -0.05, 0], [0, 0, -0.2])
+const waving: Arm = { elbow: [1, 0.24, 0.05], shoulder: still }
+/** How he holds his arms for each thing. */
+const ARMS: Readonly<Record<Act | 'clear' | 'wipe', readonly [Arm, Arm]>> = {
+  typing: working,
+  clear: both([0.3, -0.8, -0.5], [0, 0, -0.35]),
+  // He leans into the guitar, and his elbow goes round it.
+  guitar: [
+    { elbow: [-1, -0.35, 0.55], shoulder: [0, 0, 0.42] },
+    { elbow: [1, -0.6, 0.2], shoulder: still },
+  ],
+  // One elbow is down, so he holds the phone up.
+  phone: [{ elbow: [-0.3, -0.9, -0.2], shoulder: [0, 0, -0.3] }, both([1, -0.1, 0])[1]],
+  wave: [working[0], waving],
+  greet: [working[0], waving],
+  lift: [working[0], { elbow: [0, -1, 0.1], shoulder: [0.188, 0.08, -0.32] }],
+  mope: both([1, -0.1, 0.1]),
+  // Out over the desk, clear of his chin.
+  wipe: both([0.35, -0.42, 1], [0, 0.05, 0.2]),
+}
 
 /** How far each paw strays from a straight line on its way to something: across, up and forwards. */
 const DETOUR = [
@@ -230,24 +298,31 @@ const DETOUR = [
     { guitar: 0.3, phone: 0.1, wave: 0, lift: 0, greet: 0 },
   ],
   [
-    { guitar: -0.07, phone: 0, wave: 0.32, lift: 0.2, greet: 0.32 },
-    { guitar: -0.07, phone: 0, wave: -0.2, lift: -0.18, greet: -0.2 },
-    { guitar: 0.1, phone: 0, wave: -0.18, lift: -0.12, greet: -0.18 },
+    { guitar: -0.07, phone: 0, wave: 0.15, lift: 0.55, greet: 0.3 },
+    { guitar: -0.07, phone: 0, wave: -0.1, lift: 0.03, greet: -0.25 },
+    { guitar: 0.1, phone: 0, wave: 0.1, lift: -0.26, greet: 0.3 },
   ],
 ] as const
 
 /** Where a paw is, somewhere between out of the way and what he's doing. */
-function blend(acts: Acts, paw: 0 | 1, time: number, speed: number, back: number, alert: number): Point {
+function blend(acts: Acts, paw: 0 | 1, time: number, speed: number, back: number, alert: number, lid: number): Point {
   let free = 1
   const point: [number, number, number] = [0, 0, 0]
   const add = (target: Point, amount: number) => target.forEach((value, i) => (point[i]! += value * amount))
   for (const act of Object.keys(acts) as Act[]) {
     if (acts[act] === 0) continue
     free -= acts[act]
-    add(reach(act, time, speed, alert)[paw], acts[act])
+    add(reach(act, time, speed, alert, acts[act])[paw], acts[act])
   }
   const [x, y, z] = CLEAR[paw]
-  add([x, y, z - back * SCOOT], free)
+  // While he shuts the laptop one paw goes round the side of it and back.
+  const beside = paw === 1 ? smooth(0, 0.12, lid) * (1 - smooth(0.88, 1, lid)) : 0
+  const reaching = paw === 1 ? smooth(0.08, 0.24, lid) * (1 - smooth(0.8, 0.92, lid)) : 0
+  const held = onLid(lid)
+  add(
+    [x + (held[0] - x) * beside, y + (held[1] - y) * reaching, z - back * SCOOT + (held[2] - z) * reaching],
+    free,
+  )
   // A straight line would go through his own chin, so on the way he goes round it.
   const [across, up, forwards] = DETOUR[paw]
   for (const act of ['guitar', 'phone', 'wave', 'lift', 'greet'] as const) {
@@ -257,6 +332,39 @@ function blend(acts: Acts, paw: 0 | 1, time: number, speed: number, back: number
     point[2] += halfway * forwards[act]
   }
   return point
+}
+
+/** How he holds an arm, somewhere between out of the way and what he's doing. */
+function arm(held: Acts, paw: 0 | 1, lid: number, wiping: number): Arm {
+  const elbow: [number, number, number] = [0, 0, 0]
+  const shoulder: [number, number, number] = [0, 0, 0]
+  const add = (one: Arm, amount: number) => {
+    for (const i of [0, 1, 2] as const) {
+      elbow[i] += one.elbow[i] * amount
+      shoulder[i] += one.shoulder[i] * amount
+    }
+  }
+  let rest = 1
+  const total = (Object.keys(held) as Act[]).reduce((sum, act) => sum + Math.min(1, held[act] * 2.5), 0)
+  // The elbow leads, so his arm is already round the guitar when his paw gets there.
+  const early = (amount: number, lead: number) => ease(Math.min(1, amount * lead))
+  const wipes = early(wiping, 2.5)
+  for (const act of Object.keys(held) as Act[]) {
+    if (held[act] === 0) continue
+    // On his way from one thing straight to another, both count.
+    const amount = early(held[act], 2.5) / Math.max(1, total)
+    rest -= amount
+    add(ARMS[act][paw], amount * (1 - wipes))
+  }
+  add(ARMS.wipe[paw], (1 - rest) * wipes)
+  add(ARMS.clear[paw], rest)
+  // He leans over to reach the lid, with his elbow up, clear of the desk.
+  if (paw === 1) {
+    const reaching = smooth(0, 0.15, lid) * (1 - smooth(0.85, 1, lid))
+    shoulder[2] += reaching * 0.52
+    ;[1, 0.2, 0].forEach((value, i) => (elbow[i]! += (value - elbow[i]!) * reaching))
+  }
+  return { elbow, shoulder }
 }
 
 function eyes(time: number): number {
@@ -288,14 +396,18 @@ const ease = (p: number) => p * p * (3 - 2 * p)
 /** What else his pose depends on, apart from what he's holding. See `Stage`, which has all of these. */
 interface Around {
   back: number
+  lid: number
+  sat: number
   look: number
   alert: number
   greeting: number
+  /** Marmot is up to something, and this is how much he looks up from his work to watch. */
+  notice?: Notice
 }
-const atWork: Around = { back: 0, look: 0, alert: 0, greeting: 0 }
+const atWork: Around = { back: 0, lid: 0, sat: 0, look: 0, alert: 0, greeting: 0 }
 
 export function poseAt(time: number, settings: MotionSettings, held: Acts = only('typing'), around = atWork): Pose {
-  const { back, look } = around
+  const { back, lid, sat, look } = around
   const alert = ease(around.alert)
   const hello = turnToUs(around.greeting)
   const acts: Acts = {
@@ -305,38 +417,56 @@ export function poseAt(time: number, settings: MotionSettings, held: Acts = only
     wave: ease(held.wave),
     lift: ease(held.lift),
     greet: ease(held.greet),
+    mope: ease(held.mope),
   }
   // When he's still, he holds the first moment of whatever he's doing.
   const moment = settings.still ? 0 : time
-  // He stops typing both to look around and to say hello.
-  const paused = Math.max(alert, Math.min(1, around.greeting * 5))
-  const leftPaw = blend(acts, 0, moment, settings.typingSpeed, ease(back), paused)
-  const rightPaw = blend(acts, 1, moment, settings.typingSpeed, ease(back), paused)
-  // The elbow leads, so his arm is already round the guitar when his paw gets there.
-  const leftElbow = { at: STRUMMING_ELBOW, amount: ease(Math.min(1, held.guitar * 1.5)) }
-  const waving = Math.max(held.wave, held.greet)
-  const rightElbow = {
-    at: waving > 0 ? WAVING_ELBOW : LIFTING_ELBOW,
-    amount: ease(Math.min(1, Math.max(waving, held.lift) * 1.5)),
+  // He stops typing to look around, to say hello and to see where Marmot is going.
+  // Marmot only gets his attention while he's working. With a guitar in his paws, he plays on.
+  const wipe = settings.still ? { ...wipeAt(0), amount: 0, room: 0, turn: 0 } : wipeAt(sat)
+  wipe.amount *= acts.mope
+  wipe.room *= acts.mope
+  wipe.turn *= acts.mope
+  const { full, run } = settings.still ? ONE_TEAR : tearsAt(sat)
+  const tears: Tears = {
+    full: [full[0] * acts.mope, full[1] * acts.mope],
+    run: [run[0] * acts.mope, run[1] * acts.mope],
   }
-  const headTurn = acts.phone * -0.2 + alert * glance(look) + hello * TO_US
+  // With a paw at his eyes he doesn't look round either. He'd poke himself.
+  const free =
+    Math.max(0, 1 - acts.guitar - acts.phone - acts.wave - acts.lift - acts.greet) * (1 - wipe.room)
+  const watching = free * (around.notice?.stop ?? 0)
+  // His head sinks a little with the lid, and the rest of the way once his paws are out from under his chin.
+  // He looks up again as soon as he hears something.
+  const sorrow = smooth(0.45, 1, lid) * 0.3 + smooth(0.5, 1, held.mope) * 0.7
+  // And a little to make room for his paw.
+  const headDown = sorrow * (1 - watching) * (1 - wipe.room * 0.45)
+  const paused = Math.max(alert, Math.min(1, around.greeting * 5), watching)
+  const leftPaw = blend(acts, 0, moment, settings.typingSpeed, ease(back), paused, lid)
+  const rightPaw = blend(acts, 1, moment, settings.typingSpeed, ease(back), paused, lid)
+  const leftArm = arm(held, 0, lid, wipe.amount)
+  const rightArm = arm(held, 1, lid, 0)
+  const headTurn = acts.phone * -0.2 + alert * glance(look) + hello * TO_US + free * (around.notice?.turn ?? 0) - wipe.turn * INTO_PAW
   if (settings.still) {
-    return { ...STILL, leftPaw, rightPaw, leftElbow, rightElbow, headTurn, back: ease(back), headNod: acts.phone * 0.07 }
+    return { ...STILL, leftPaw, rightPaw, leftArm, rightArm, tears, wipe, headTurn, back: ease(back), headNod: acts.phone * 0.07 + headDown * DOWN }
   }
   const effort = acts.lift * smooth(0.55, 1, curl(time))
   const swing = (time * settings.footSpeed * Math.PI * 2) / FOOT_PERIOD
   // The right foot trails the left by an amount that slowly wanders.
   const behind = 1.15 + Math.sin(time * 0.13) * 0.45
-  const far = FOOT_REACH * settings.footSwing
+  // Nobody swings their feet when their cat has left.
+  const far = FOOT_REACH * settings.footSwing * (1 - sorrow * 0.9)
   return {
     leftPaw,
     rightPaw,
-    leftElbow,
-    rightElbow,
+    leftArm,
+    rightArm,
+    tears,
+    wipe,
     leftFoot: FOOT_REST + Math.sin(swing) * far,
     rightFoot: FOOT_REST + Math.sin(swing - behind) * far * 0.92,
-    // He squeezes his eyes shut at the top of a curl.
-    eyes: eyes(time) * (1 - effort),
+    // He squeezes his eyes shut at the top of a curl, and while he wipes them.
+    eyes: eyes(time) * (1 - effort) * (1 - smooth(0.85, 1, wipe.amount)),
     headTilt:
       acts.typing * (1 - paused) * tilt(time) +
       effort * -0.05 +
@@ -347,7 +477,10 @@ export function poseAt(time: number, settings: MotionSettings, held: Acts = only
       acts.typing * (1 - paused) * groove(time) +
       // He leans back a little to play, which also keeps his chin off the guitar.
       acts.guitar * (Math.cos((time * Math.PI * 2) / STRUM) * 0.02 - 0.05) +
-      acts.phone * 0.07 -
+      acts.phone * 0.07 +
+      free * (around.notice?.nod ?? 0) +
+      // Down, with a slow sigh.
+      headDown * (DOWN + Math.sin((time * Math.PI * 2) / 5.6) * 0.025 - sniff(sat) * 0.045 * acts.mope) -
       // Chin up, to look at whoever came in.
       hello * 0.07,
     headTurn,

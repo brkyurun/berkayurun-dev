@@ -22,6 +22,8 @@ It's live at berkayurun.dev (and www), hosted on Cloudflare. It's separate from 
 - When nobody touches the page for five seconds he looks both ways and sneaks in some curls, one paw still on the keyboard. Any movement and he's back to typing. Pressing him reaches the curls too.
 - The bottle of Mooscle Water looks like a kelp shake from SpongeBob on purpose.
 - When somebody arrives he stops typing, turns to face them, waves, and turns back to work. Following the pointer was tried and taken out: it left no room for everything else he does.
+- Marmot has patience for three presses: one eye, then angry eyes (eyebrow and eye are one shape, and no mouth), then flat ears and a tail slapping the floor. The fourth time he gets up, stretches, stares and walks out, and the bear's smile turns into `:c`. Until Marmot is back, the bear mopes: laptop shut, paws laced together on it, head down, like SpongeBob alone at his table. Every 11 seconds or so his eyes fill up, a tear runs down each cheek, and he wipes them with his right paw. He does nothing else in that time, whatever is pointed at or pressed. This one is personal, so keep it sincere. Saying sorry brings him back to sulk with his back to us. Otherwise he strolls in by himself after two minutes. Left alone for 20 seconds, he forgets. He also opens one eye while the bear says hello.
+- A small label above Marmot says what pressing him does. It shows when pointed at, for a moment after the hello, after a tap on a phone, and all the time he's away.
 - He nods to music while he works. Headphones and glasses were tried and taken out: his plain face is what makes him cute.
 - Posts are .mdx files. No CMS.
 - Work goes step by step, with feedback after each one.
@@ -32,9 +34,10 @@ It's live at berkayurun.dev (and www), hosted on Cloudflare. It's separate from 
 - `src/bear/motion.ts` every movement as a plain function of time. No three.js, nothing remembered between frames.
 - `src/bear/model.ts` his shape, the desk and chair. `blocks.ts` makes the square blocks and their pixel surface, `face.ts` the pixel face.
 - `src/bear/shaker.ts` the bottle, with its own tiny pixel letters.
-- `src/bear/cat.ts` Marmot, the orange cat asleep under the desk. Pressing him opens one eye.
+- `src/bear/cat.ts` Marmot's shape. `marmot.ts` his patience, every pose on his way out and back, and what the bear makes of it. No three.js in that one.
 - `src/theme.ts` day or night: follows the device until the visitor chooses, with the lamp or the button.
 - `src/bear/stage.ts` the order things happen in when he changes what he's doing: put down, turn the laptop, pick up. Before a set of curls it also has him look around.
+- `src/bear/tears.ts` when he tears up and wipes his eyes.
 - `src/bear/props.ts` the laptop, guitar and phone. `screens.ts` draws what's on the laptop, `places.ts` says where things are, `connect.ts` joins the project list to him.
 - `src/bear/room.ts` the window and desk lamp. `view.ts` draws what's outside the window, `outside.ts` decides what that is: season, sunset and rare moments.
 - `src/bear/scene.ts` camera, light, day and night, resizing, pausing and cleaning up. The floor and wall only catch shadows; their colour is the page's own background.
@@ -48,6 +51,7 @@ It's live at berkayurun.dev (and www), hosted on Cloudflare. It's separate from 
 
 - Everything is made from square blocks in code, in the spirit of Minecraft but drawn from scratch. No downloaded models, and never textures from the game.
 - Nothing may cut through anything else, also halfway through a change. `clearance.test.ts` checks every moment. After moving anything, run it, then look: things can be clear of each other and still hide each other.
+- Berkay notices every detail, so look at new movements frame by frame and up close, not only at full size. His arms always have the same length: `ARMS` in `motion.ts` says which way an elbow points, and `model.ts` works out where that puts it. Both halves share the same twist. In a curl only his forearm moves. When nothing on the desk has to move, his paws go straight from one thing to the next, the short way round.
 - Every pixel is the same size (`PIXEL`), except the face and ears, which use half of it (`FINE`). The bear as a whole is then scaled down (`CUB` in `model.ts`), so his pixels are slightly smaller than the furniture's.
 - He holds still for people who have animations turned off, and pauses when he can't be seen.
 - Text never waits for him to load.

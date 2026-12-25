@@ -1,9 +1,9 @@
 // The things he handles: the laptop, the guitar and the phone.
 
-import { Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three'
+import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, type Quaternion } from 'three'
 import { block, paint } from './blocks'
-import { buzz } from './motion'
-import { DESK, GUITAR, LAPTOP_ASIDE, PHONE, SPARE, type Point } from './places'
+import { buzz, lidDown } from './motion'
+import { DESK, GUITAR, LAPTOP, LAPTOP_ASIDE, PHONE, SPARE, type Point } from './places'
 import { createScreen } from './screens'
 import type { Stage } from './stage'
 
@@ -13,9 +13,6 @@ const during = (from: number, to: number, time: number) => {
   const p = Math.min(1, Math.max(0, (time - from) / (to - from)))
   return p * p * (3 - 2 * p)
 }
-
-/** How far the lid leans back when open. */
-const OPEN = 0.36
 
 /** Grows from nothing and settles, going slightly too far on the way. */
 function pop(amount: number): number {
@@ -27,7 +24,7 @@ export function createLaptop() {
   const dark = paint('#4b4a52', 'plain')
   const group = new Group()
   const lid = new Group()
-  lid.position.set(0, 0.05, 0.27)
+  lid.position.set(0, LAPTOP.hinge.y, LAPTOP.hinge.z)
   const screen = createScreen()
   const glass = new MeshBasicMaterial({ map: screen.texture })
   const picture = new Mesh(new PlaneGeometry(0.82, 0.41), glass)
@@ -39,16 +36,16 @@ export function createLaptop() {
   group.name = 'laptop'
   return {
     group,
-    /** It shuts, turns round to face us, and opens again. `facing` is where we are, in radians. */
-    apply({ turned, screen: showing }: Stage, time: number, facing: number, night: number) {
-      const shut = during(0, 0.3, turned) * (1 - during(0.7, 1, turned))
+    /** It shuts, turns round to face us, and opens again. Or he shuts it himself. `facing` is where we are, in radians. */
+    apply({ turned, lid: closed, screen: showing }: Stage, time: number, facing: number, night: number) {
+      const shut = Math.max(lidDown(closed), during(0, 0.3, turned) * (1 - during(0.7, 1, turned)))
       const round = during(0.2, 0.8, turned)
-      lid.rotation.x = between(OPEN, -Math.PI / 2, shut)
-      lid.position.y = between(0.05, 0.09, shut)
+      lid.rotation.x = between(LAPTOP.open, -Math.PI / 2, shut)
+      lid.position.y = between(LAPTOP.hinge.y, 0.09, shut)
       group.position.set(
         between(0, LAPTOP_ASIDE[0], round),
         DESK + Math.sin(round * Math.PI) * 0.06,
-        between(0.85, LAPTOP_ASIDE[1], round),
+        between(LAPTOP.z, LAPTOP_ASIDE[1], round),
       )
       group.rotation.y = round * (facing - Math.PI)
       screen.show(showing, time)
@@ -144,10 +141,12 @@ export function createDumbbell() {
   group.add(lifted, spare)
   return {
     group,
-    show(amount: number, paw: Point) {
+    /** `grip` is how his paw is turned, so it turns with it. */
+    show(amount: number, paw: Point, grip: Quaternion) {
       lifted.visible = amount > 0.01
       lifted.scale.setScalar(Math.max(0.01, pop(amount)))
       lifted.position.set(...paw)
+      lifted.quaternion.copy(grip)
       // There's only one, so it leaves the floor as it reaches his paw.
       spare.visible = !lifted.visible
     },
