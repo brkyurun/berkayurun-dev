@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { arrive, asleep, bearMust, disturb, dreaming, lasts, marmotAt, noticed, pass, type CatPose, type Doing, type Marmot } from './marmot'
+import { arrive, asleep, bearMust, disturb, dreaming, lasts, marmotAt, noticed, pass, sendOff, type CatPose, type Doing, type Marmot } from './marmot'
 
 const poses = Array.from({ length: 120 * 33 }, (_, i) => dreaming(i / 120))
 
@@ -44,10 +44,10 @@ it('takes a double click for one', () => {
 })
 
 it('comes back after an apology, or by himself in the end', () => {
-  const away = wait(press(asleep, 4), 14)
+  const away = wait(press(asleep, 4), 16)
   expect(away.doing).toBe('away')
   expect(noticed(away).sad).toBe(true)
-  const sulking = wait(disturb(away), 10)
+  const sulking = wait(disturb(away), 12)
   expect(sulking.doing).toBe('sulking')
   expect(noticed(sulking).sad).toBe(false)
   expect(wait(sulking, 30)).toMatchObject({ doing: 'sleeping', temper: 0 })
@@ -101,4 +101,13 @@ it('leaves the bear with no heart for anything until he comes back in', () => {
   expect(at('sorry', 1, false)).toBe('typing')
   expect(at('sorry', 5)).toBeUndefined()
   expect(at('sulking', 0)).toBeUndefined()
+})
+
+it('can be sent off without three warnings, but only from his spot', () => {
+  expect(sendOff(asleep).doing).toBe('leaving')
+  expect(wait(sendOff(asleep), 16).doing).toBe('away')
+  for (const doing of ['leaving', 'away', 'sorry', 'sulking', 'forgiving', 'strolling'] as const) {
+    const cat = { ...asleep, doing, time: 1 }
+    expect(sendOff(cat)).toBe(cat)
+  }
 })

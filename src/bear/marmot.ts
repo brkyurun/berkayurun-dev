@@ -140,11 +140,14 @@ export const busy = ({ doing }: Marmot) =>
 
 const start = (cat: Marmot, doing: Doing): Marmot => ({ ...cat, doing, time: 0, temper: 0 })
 
+/** Nobody hurries Marmot. Whenever he's on his way somewhere, his time runs a little slower. */
+const UNHURRIED = 0.92
+
 /** `waving` is whether the bear is saying hello to somebody. */
 export function pass(cat: Marmot, seconds: number, way: Way, waving: boolean): Marmot {
   const now = {
     ...cat,
-    time: cat.time + seconds,
+    time: cat.time + seconds * (busy(cat) ? UNHURRIED : 1),
     since: cat.since + seconds,
     hello: waving ? Math.min(1, cat.hello + seconds / 1.2) : Math.max(0, cat.hello - seconds / 1.6),
   }
@@ -165,6 +168,9 @@ export function disturb(cat: Marmot): Marmot {
   if (cat.doing === 'sulking') return now
   return cat.temper < 3 ? { ...now, temper: cat.temper + 1 } : start(now, 'leaving')
 }
+
+/** He goes without being disturbed first. Only from his spot, where he starts from. */
+export const sendOff = (cat: Marmot): Marmot => (cat.doing === 'sleeping' ? start({ ...cat, since: 0 }, 'leaving') : cat)
 
 /** A quick rise and fall that starts at a moment and lasts this long. */
 function flick(time: number, start: number, length: number): number {
@@ -329,7 +335,7 @@ export interface Notice {
 const nothing: Notice = { stop: 0, turn: 0, nod: 0 }
 const atMarmot: Notice = { stop: 1, turn: 0.75, nod: 0.12 }
 const atTheDoor: Notice = { stop: 1, turn: 0.92, nod: 0.06 }
-const atUs: Notice = { stop: 1, turn: 0.27, nod: 0.1 }
+const atUs: Notice = { stop: 1, turn: 0.27, nod: 0.05 }
 
 /** Where the bear wants to look because of Marmot, and whether his smile is upside down. */
 export function noticed({ doing, time: t }: Marmot): { look: Notice; sad: boolean } {
@@ -383,7 +389,7 @@ export interface Gaze {
 export const elsewhere: Gaze = { heading: nothing, now: nothing }
 
 export function follow(gaze: Gaze, wish: Notice, seconds: number): Gaze {
-  const amount = 1 - Math.exp(-seconds * 9)
+  const amount = 1 - Math.exp(-seconds * 7.5)
   const towards = (from: Notice, to: Notice): Notice => ({
     stop: mix(from.stop, to.stop, amount),
     turn: mix(from.turn, to.turn, amount),

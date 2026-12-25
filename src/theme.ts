@@ -36,8 +36,10 @@ export function onTime(listener: (time: Time) => void): void {
   listener(now())
 }
 
-export function switchTime(): void {
-  const next: Time = now() === 'day' ? 'night' : 'day'
+export const switchTime = (): void => setTime(now() === 'day' ? 'night' : 'day')
+
+export function setTime(next: Time): void {
+  if (next === now()) return
   // Choosing what the device already says means following the device again.
   chosen = next === (dark.matches ? 'night' : 'day') ? null : next
   try {

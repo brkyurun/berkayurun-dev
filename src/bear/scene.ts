@@ -15,10 +15,10 @@ import {
   WebGLRenderer,
 } from 'three'
 import { createCat } from './cat'
-import { arrive, asleep, bearMust, disturb, elsewhere, follow, marmotAt, noticed, pass, type Marmot, type Way } from './marmot'
+import { arrive, asleep, bearMust, disturb, elsewhere, follow, marmotAt, noticed, pass, sendOff, type Marmot, type Way } from './marmot'
 import { createBear } from './model'
 import { poseAt, type Act } from './motion'
-import { outsideAt, type Outside } from './outside'
+import { attend, guestsAt, outsideAt, type Asked, type Guest, type Outside } from './outside'
 import { onHisWay } from './places'
 import { createRoom, WALL } from './room'
 import { defaultSettings, type BearSettings } from './settings'
@@ -35,7 +35,7 @@ const MINUTE = 60_000
 /** Milliseconds between checks on Marmot while nothing moves. */
 const SECOND = 1000
 /** Seconds for day to turn into night, or back. */
-const DUSK = 1.1
+const DUSK = 1.45
 
 interface Mood {
   color: Color
@@ -63,6 +63,12 @@ export interface BearScene {
   act(next: Act): void
   /** Presses Marmot, or the spot where he used to be. How he takes it depends on how often he's been pressed. */
   disturbCat(): void
+  /** Marmot walks out, without three warnings first. */
+  sendCatOff(): void
+  /** Something turns up outside the window, as soon as the light is right for it. */
+  invite(guest: Guest): void
+  /** Hears about it whenever something turns up outside or leaves again, asked for or not. */
+  onGuest(listener: (guest: Guest, here: boolean) => void): void
   /** Hears about it whenever Marmot starts something else or his patience changes, and once right away. */
   onMarmot(listener: (marmot: Marmot) => void): void
   /** Lays an element over the bear, the lamp or the cat, wherever they are on the page, so each can be pressed. */
@@ -156,6 +162,11 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
   /** He sulks a little to the side of where he sleeps, and his pressable area goes with him. */
   let moved = false
   let hear: (marmot: Marmot) => void = () => {}
+  let asked: Asked | null = null
+  const here = new Set<Guest>()
+  let greetGuest: (guest: Guest, here: boolean) => void = () => {}
+  /** The light outside as it's drawn. It turns golden gradually, also when somebody asks for a sunset. */
+  let sunlight = outside
 
   const isStill = () => settings.still || calm.matches
   const isNight = () => (settings.time === 'auto' ? dark.matches : settings.time === 'night')
@@ -183,11 +194,18 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
     light(sun, moods.sun, amount)
     light(fill, moods.fill, amount)
     // A low sun warms the whole room a little.
-    const warmth = outside.golden * (1 - amount)
+    const warmth = sunlight.golden * (1 - amount)
     sun.color.lerp(GOLD, warmth * 0.6)
     sky.color.lerp(GOLD, warmth * 0.25)
     shade.opacity = 0.17 + amount * 0.2
-    room.apply(still ? 0 : time + luck, amount, outside)
+    const guests = guestsAt(time + luck, amount, asked, still)
+    room.apply(still ? 0 : time + luck, amount, sunlight, guests)
+    for (const guest of ['bird', 'star', 'ufo'] as const) {
+      if (here.has(guest) === (guests[guest] !== null)) continue
+      if (guests[guest] === null) here.delete(guest)
+      else here.add(guest)
+      greetGuest(guest, here.has(guest))
+    }
     cat.apply(marmotAt(marmot, still ? 0 : time, way))
     const what = still ? acting : { ...acting, notice: gaze.now }
     bear.apply(poseAt(time, { ...settings, still }, acting.held, what), acting, still ? 0 : time, amount)
@@ -208,6 +226,13 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
     hear(marmot)
   }
 
+  /** One gold goes before the other comes: a sunrise never turns straight into a sunset. */
+  const turnLight = (from: Outside, to: Outside, amount: number): Outside => {
+    const goal = from.morning === to.morning ? to.golden : 0
+    const golden = goal > from.golden ? Math.min(goal, from.golden + amount) : Math.max(goal, from.golden - amount)
+    return { season: to.season, golden, morning: golden === 0 ? to.morning : from.morning }
+  }
+
   /** What he's asked to do, unless Marmot has left. Then nothing else matters. */
   const wanted = () => bearMust(marmot, acting.lid > 0) ?? doing
 
@@ -219,6 +244,8 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
     setMarmot(pass(marmot, passed, way, acting.held.greet > 0.5))
     acting = step(acting, wanted(), passed)
     gaze = follow(gaze, noticed(marmot).look, passed)
+    sunlight = turnLight(sunlight, outside, passed / DUSK)
+    if (asked) asked = attend(asked, passed, night, false)
     last = now
     draw()
     frame = requestAnimationFrame(tick)
@@ -238,12 +265,14 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
     if (frame) return
     setMarmot(arrive(pass(marmot, SECOND / 1000, way, false)))
     acting = settled(wanted())
+    if (asked) asked = attend(asked, SECOND / 1000, night, isStill())
     if (!document.hidden && inView) draw()
   }, SECOND)
 
   /** Skips to the end of any change under way. */
   const settle = () => {
     night = isNight() ? 1 : 0
+    sunlight = outside
     setMarmot(arrive(marmot))
     acting = settled(wanted())
     gaze = elsewhere
@@ -354,6 +383,8 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
     canvas: renderer.domElement,
     change(next) {
       Object.assign(settings, next)
+      // Whoever was still on the way doesn't come if the light turns out wrong after all.
+      if (asked && isNight() === (asked.guest === 'bird')) asked = null
       bear.adjust(settings)
       frameHim()
       lookOutside()
@@ -369,6 +400,19 @@ export function startBear(container: HTMLElement, stage: HTMLElement, start: Par
       setMarmot(frame ? disturb(marmot) : arrive(disturb({ ...marmot, since: 1 })))
       if (!frame) acting = settled(wanted())
       if (!frame) draw()
+    },
+    sendCatOff() {
+      setMarmot(frame ? sendOff(marmot) : arrive(sendOff(marmot)))
+      if (!frame) acting = settled(wanted())
+      if (!frame) draw()
+    },
+    invite(guest) {
+      if (asked?.guest === guest) return
+      asked = { guest, since: 0 }
+      if (!frame) draw()
+    },
+    onGuest(listener) {
+      greetGuest = listener
     },
     onMarmot(listener) {
       hear = listener

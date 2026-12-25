@@ -98,14 +98,14 @@ it('is halfway between two things when he is halfway through changing', () => {
 })
 
 it('has his elbow round the guitar before his paw gets there', () => {
-  const reaching = poseAt(3, defaultSettings, { ...only('guitar'), guitar: 0.7 })
+  const reaching = poseAt(3, defaultSettings, { ...only('guitar'), guitar: 0.8 })
   expect(reaching.leftArm).toEqual(poseAt(3, defaultSettings, only('guitar')).leftArm)
 })
 
 it('keeps his other paw on the keys while he says hello or lifts', () => {
   for (const act of ['greet', 'lift'] as const) {
     let stage = settled('typing')
-    for (let passed = 0; passed < 6; passed += step) {
+    for (let passed = 0; passed < 9; passed += step) {
       stage = change(stage, act, step)
       const [, y, z] = poseAt(3, defaultSettings, stage.held, stage).leftPaw
       expect(y).toBeGreaterThanOrEqual(KEYS.y - 1e-9)
@@ -122,8 +122,8 @@ describe('saying hello', () => {
     for (let passed = 0; passed < seconds; passed += step) stages.push((stage = change(stage, doing, step)))
     return stages
   }
-  const arriving = run(3.7, 'greet', settled('typing'))
-  const leaving = run(2.5, 'typing', arriving.at(-1)!)
+  const arriving = run(4.15, 'greet', settled('typing'))
+  const leaving = run(3.5, 'typing', arriving.at(-1)!)
 
   it('turns first, and only then waves', () => {
     const waves = arriving.findIndex((stage) => stage.held.greet > 0)

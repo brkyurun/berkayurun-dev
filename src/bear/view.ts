@@ -13,7 +13,7 @@ import {
   SRGBColorSpace,
 } from 'three'
 import { FINE, speckle } from './blocks'
-import { bird, shootingStar, ufo, type Outside, type Season } from './outside'
+import type { Guests, Outside, Season } from './outside'
 
 /** The size of the view in fine pixels. */
 export const VIEW = { width: 40, height: 36 }
@@ -195,7 +195,7 @@ const looking = {
 export interface View {
   group: Group
   /** `night` runs from 0 (day) to 1 (night). */
-  apply(time: number, night: number, outside: Outside): void
+  apply(time: number, night: number, outside: Outside, guests: Guests): void
 }
 
 export function createView(): View {
@@ -286,7 +286,7 @@ export function createView(): View {
 
   return {
     group,
-    apply(time, night, { season, golden, morning }) {
+    apply(time, night, { season, golden, morning }, { bird, star, ufo }) {
       redraw(season)
       const look = looks[season]
       dawn.material.opacity = morning ? golden : 0
@@ -319,30 +319,26 @@ export function createView(): View {
       glows.material.opacity = Math.max(0, Math.sin(time * 1.7)) * night
       slide(glows.material, Math.sin(time * 0.5) * 1.5, Math.sin(time * 0.7))
 
-      const star = night > 0.9 ? shootingStar(time) : null
       streak.mesh.visible = star !== null
-      if (star) {
-        const flown = star.progress * 34
+      if (star !== null) {
+        const flown = star * 34
         slide(streak.material, 22 - flown, flown - 14)
-        streak.material.opacity = Math.sin(star.progress * Math.PI)
+        streak.material.opacity = Math.sin(star * Math.PI)
       }
 
-      const saucer = night > 0.9 ? ufo(time) : null
       saucers.forEach(({ mesh, material }, i) => {
-        mesh.visible = saucer !== null && Math.floor(time * 4) % 2 === i
-        if (saucer) slide(material, saucer.progress * 52 - 26, -9 + Math.sin(saucer.progress * 12) * 2)
+        mesh.visible = ufo !== null && Math.floor(time * 4) % 2 === i
+        if (ufo !== null) slide(material, ufo * 52 - 26, -9 + Math.sin(ufo * 12) * 2)
       })
 
-      // It keeps the day's hours, and looks one way and then the other while it's here.
-      const guest = night < 0.1 ? bird(time) : null
-      const side = guest && Math.floor(guest.progress * 6) % 2 === 1 ? 'right' : 'left'
+      // The bird looks one way and then the other while it's here.
+      const side = bird !== null && Math.floor(bird * 6) % 2 === 1 ? 'right' : 'left'
       for (const key of ['left', 'right'] as const) {
         const { mesh, material } = visitors[key]
-        mesh.visible = guest !== null && key === side
-        if (!guest) continue
-        const { progress } = guest
-        const away = Math.max(0, 1 - progress / 0.06, (progress - 0.94) / 0.06)
-        const hop = progress > 0.45 && progress < 0.47 ? 1 : 0
+        mesh.visible = bird !== null && key === side
+        if (bird === null) continue
+        const away = Math.max(0, 1 - bird / 0.06, (bird - 0.94) / 0.06)
+        const hop = bird > 0.45 && bird < 0.47 ? 1 : 0
         slide(material, away * 12, -(away * 22 + hop))
       }
     },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bird, outsideAt, seasonOf, shootingStar, sunTimes, ufo } from './outside'
+import { attend, bird, guestsAt, outsideAt, seasonOf, shootingStar, stays, sunTimes, ufo, type Asked, type Guest } from './outside'
 
 const at = (month: number, day: number, hour = 12, minute = 0) => new Date(2026, month - 1, day, hour, minute)
 
@@ -49,7 +49,7 @@ describe('the sun', () => {
 describe('rare moments', () => {
   const share = (event: (time: number) => unknown) => {
     const times = Array.from({ length: 40000 }, (_, i) => i * 0.25)
-    return times.filter((time) => event(time)).length / times.length
+    return times.filter((time) => event(time) !== null).length / times.length
   }
 
   it('are as rare as they should be', () => {
@@ -62,5 +62,44 @@ describe('rare moments', () => {
 
   it("don't happen in the first moment, which is the one shown when everything is still", () => {
     for (const event of [bird, shootingStar, ufo]) expect(event(0)).toBeNull()
+  })
+})
+
+describe('asking for something outside', () => {
+  const right = (guest: Guest) => (guest === 'bird' ? 0 : 1)
+
+  it.each(['bird', 'star', 'ufo'] as const)('brings the %s once the light is right, and lets it leave', (guest) => {
+    let asked: Asked | null = { guest, since: 0 }
+    const wrong = 1 - right(guest)
+    for (let i = 0; i < 100; i++) asked = attend(asked!, 0.1, wrong, false)
+    expect(asked).toEqual({ guest, since: 0 })
+    expect(guestsAt(0, wrong, asked, false)[guest]).toBeNull()
+
+    let seconds = 0
+    let before = -1
+    while (asked) {
+      const now = guestsAt(0, right(guest), asked, false)[guest]!
+      expect(now).toBeGreaterThan(before)
+      expect(now).toBeLessThanOrEqual(1)
+      before = now
+      asked = attend(asked, 0.05, right(guest), false)
+      seconds += 0.05
+    }
+    expect(seconds).toBeCloseTo(stays(guest, false), 0)
+    expect(guestsAt(0, right(guest), asked, false)[guest]).toBeNull()
+  })
+
+  it('holds it still, and long enough to see, when animations are off', () => {
+    expect(guestsAt(0, 1, { guest: 'star', since: 0 }, true).star).toBe(0.5)
+    expect(guestsAt(0, 1, { guest: 'star', since: 3 }, true).star).toBe(0.5)
+    expect(attend({ guest: 'star', since: 3 }, 0.5, 1, true)).not.toBeNull()
+    expect(attend({ guest: 'star', since: 4 }, 0.5, 1, true)).toBeNull()
+  })
+
+  it('brings nobody by chance when animations are off', () => {
+    for (let time = 0; time < 500; time++) {
+      expect(guestsAt(time, 0, null, true).bird).toBeNull()
+      expect(guestsAt(time, 1, null, true).ufo).toBeNull()
+    }
   })
 })

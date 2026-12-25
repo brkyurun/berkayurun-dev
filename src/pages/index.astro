@@ -86,13 +86,18 @@ const share = new URL('/share.png', Astro.site)
           <a href="https://www.linkedin.com/in/berkayurun/">LinkedIn</a>, and my code is on{' '}
           <a href="https://github.com/brkyurun">GitHub</a>.
         </p>
-        <p><button id="time" class="link" type="button" hidden>Switch to night</button></p>
+        <p class="more">
+          <button id="time" class="link" type="button" hidden>Switch to night</button>
+          <button id="try" class="link" type="button" aria-expanded="false" aria-controls="menu">Try things</button>
+        </p>
+        <div id="menu" role="group" aria-label="Try things" hidden></div>
       </div>
     </main>
   </body>
 </html>
 
 <script>
+  import { createFound } from '../found'
   import { now, onTime, switchTime } from '../theme'
 
   // Works without the bear, for browsers that can't draw him.
@@ -109,7 +114,9 @@ const share = new URL('/share.png', Astro.site)
   const lamp = document.querySelector<HTMLElement>('#lamp')
   const cat = document.querySelector<HTMLElement>('#cat')
   const news = document.querySelector<HTMLElement>('#news')
-  if (container && stage && next && lamp && cat && news) {
+  const link = document.querySelector<HTMLElement>('#try')
+  const menu = document.querySelector<HTMLElement>('#menu')
+  if (container && stage && next && lamp && cat && news && link && menu) {
     const [{ startBear }, { connect }] = await Promise.all([import('../bear/scene'), import('../bear/connect')])
     let bear
     try {
@@ -126,7 +133,8 @@ const share = new URL('/share.png', Astro.site)
       stage.setAttribute('aria-label', container.getAttribute('aria-label') ?? '')
       throw new Error('The bear needs WebGL, which this browser has switched off.')
     }
-    connect(bear, { projects: document.querySelectorAll<HTMLElement>('[data-act]'), next, lamp, cat, news })
+    const projects = document.querySelectorAll<HTMLElement>('[data-act]')
+    connect(bear, { projects, next, lamp, cat, news, link, menu, found: createFound() })
     if (import.meta.env.DEV) {
       const { openPanel } = await import('../bear/panel')
       openPanel(bear)

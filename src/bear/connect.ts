@@ -2,7 +2,10 @@
 
 import { busy, type Marmot } from './marmot'
 import type { Act } from './motion'
-import { onTime, switchTime } from '../theme'
+import type { Found } from '../found'
+import { now, onTime, setTime, switchTime } from '../theme'
+import { createMenu, type Light, type Wish } from './menu'
+import { outsideAt, seasonOf, sunTimes, type Guest } from './outside'
 import type { BearScene } from './scene'
 
 /** Moving between two projects briefly points at neither. He waits this long before going back to typing. */
@@ -11,7 +14,7 @@ const order: readonly Act[] = ['typing', 'guitar', 'phone', 'wave', 'lift']
 /** He says hello shortly after somebody arrives, and again when they come back after a while. */
 const HELLO = 1000
 /** Long enough to turn, wave a few times and lower his paw again. */
-const HELLO_LASTS = 3700
+const HELLO_LASTS = 4150
 const A_WHILE = 5 * 60_000
 /** When nobody has touched the page for this long, he sneaks in a set of curls. */
 const ALONE = 5000
@@ -19,6 +22,10 @@ const ALONE = 5000
 const SET = 17000
 /** How long the label above Marmot shows by itself, for people who can't point at him. */
 const TELL = 4500
+/** When "Try things" shows up for somebody who hasn't discovered anything yet. */
+const PATIENT = 30_000
+/** By then he has looked around and is really lifting. */
+const LIFTING = 3900
 
 /** What the label above Marmot says, which is also what pressing him does. */
 function label({ doing, temper }: Marmot): string {
@@ -55,9 +62,13 @@ interface Controls {
   cat: HTMLElement
   /** Read out by screen readers whenever it changes. */
   news: HTMLElement
+  /** "Try things", and what it opens. */
+  link: HTMLElement
+  menu: HTMLElement
+  found: Found
 }
 
-export function connect(bear: BearScene, { projects, next, lamp, cat, news }: Controls): void {
+export function connect(bear: BearScene, { projects, next, lamp, cat, news, link, menu, found }: Controls): void {
   let waiting = 0
   let doing: Act = 'typing'
   /** Whether he's lifting because he thinks he's alone, and not because somebody asked. */
@@ -65,11 +76,17 @@ export function connect(bear: BearScene, { projects, next, lamp, cat, news }: Co
   let alone = 0
   /** From when Marmot gets up until he's back. The bear has no heart for anything else. */
   let drama = false
+  let lifting = 0
+  /** Set once the menu exists. */
+  let refresh = () => {}
   const act = (what: Act) => {
     clearTimeout(waiting)
     sneaking = false
     doing = what
     bear.act(what)
+    clearTimeout(lifting)
+    if (what === 'lift') lifting = window.setTimeout(() => found.add('curls'), LIFTING)
+    refresh()
   }
   const rest = () => {
     clearTimeout(waiting)
@@ -84,6 +101,7 @@ export function connect(bear: BearScene, { projects, next, lamp, cat, news }: Co
       if (doing !== 'typing' || drama || calm.matches || document.hidden) return
       act('lift')
       sneaking = true
+      refresh()
       alone = window.setTimeout(() => {
         if (sneaking) act('typing')
         waitToBeAlone()
@@ -92,7 +110,10 @@ export function connect(bear: BearScene, { projects, next, lamp, cat, news }: Co
   }
   const noticed = () => {
     // Caught! Back to typing, as if nothing happened.
-    if (sneaking) act('typing')
+    if (sneaking) {
+      if (found.has('curls')) found.unlock()
+      act('typing')
+    }
     waitToBeAlone()
   }
   for (const sign of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'scroll', 'touchstart']) {
@@ -150,13 +171,16 @@ export function connect(bear: BearScene, { projects, next, lamp, cat, news }: Co
   bear.cover('bear', next)
   const ask = next.getAttribute('aria-label')!
   next.addEventListener('click', () => {
+    found.unlock()
     if (!drama) act(order[(Math.max(0, order.indexOf(doing)) + 1) % order.length]!)
   })
 
   bear.cover('cat', cat)
   const words = cat.querySelector('.label')!
   const fingers = matchMedia('(hover: none)')
-  bear.onMarmot((marmot) => {
+  let marmot: Marmot | undefined
+  bear.onMarmot((latest) => {
+    marmot = latest
     const walking = busy(marmot)
     drama = walking || marmot.doing === 'away'
     cat.classList.toggle('busy', walking)
@@ -170,16 +194,113 @@ export function connect(bear: BearScene, { projects, next, lamp, cat, news }: Co
       cat.setAttribute('aria-label', marmot.temper > 1 ? `${label(marmot)} Disturb Marmot` : label(marmot))
     }
     news.textContent = happened(marmot)
+    if (marmot.doing === 'away') found.add('exit')
     if (!sneaking) waitToBeAlone()
+    refresh()
   })
-  cat.addEventListener('click', () => {
+  const disturb = () => {
+    found.unlock()
     // The bear stops whatever else he's doing, so he can see it coming.
     if (doing !== 'typing') act('typing')
     bear.disturbCat()
+  }
+  cat.addEventListener('click', () => {
+    disturb()
     if (fingers.matches) tell()
   })
 
   bear.cover('lamp', lamp)
-  lamp.addEventListener('click', switchTime)
-  onTime((time) => bear.change({ time }))
+  lamp.addEventListener('click', () => {
+    found.unlock()
+    switchTime()
+  })
+
+  const guests = new Set<Guest>()
+  bear.onGuest((guest, here) => {
+    if (here) guests.add(guest)
+    else guests.delete(guest)
+    if (here && !document.hidden) {
+      if (guest !== 'bird') found.add(guest)
+      found.unlock()
+    }
+    refresh()
+  })
+
+  /** The light outside, in one word. */
+  const light = (): Light => {
+    if (now() === 'night') return 'night'
+    const { hour } = bear.settings
+    const date = new Date()
+    if (hour >= 0) date.setHours(0, hour * 60)
+    const { golden, morning } = outsideAt(date)
+    return golden < 0.5 ? 'day' : morning ? 'sunrise' : 'sunset'
+  }
+
+  const grant = (wish: Wish) => {
+    if (wish === 'now') bear.change({ season: 'auto', hour: -1 })
+    else if ('act' in wish) act(doing === wish.act && !sneaking ? 'typing' : wish.act)
+    else if ('season' in wish) bear.change({ season: wish.season })
+    else if ('light' in wish) {
+      const { rise, set } = sunTimes(new Date())
+      bear.change({ hour: { sunrise: rise, day: 12, sunset: set, night: -1 }[wish.light] })
+      setTime(wish.light === 'night' ? 'night' : 'day')
+    } else if ('guest' in wish) {
+      setTime(wish.guest === 'bird' ? 'day' : 'night')
+      bear.invite(wish.guest)
+    } else if (wish.marmot === 'disturb') disturb()
+    else {
+      if (doing !== 'typing') act('typing')
+      bear.sendCatOff()
+    }
+    refresh()
+  }
+
+  const upright = matchMedia('(max-width: 43.99rem)')
+  const stage = cat.parentElement!
+  /** The page grows along with the menu, except on a phone, where the menu lies on top. */
+  const makeRoom = () => {
+    menu.closest('main')!.style.setProperty('--menu', upright.matches ? '0px' : `${menu.offsetHeight}px`)
+  }
+  // Also when somebody turns their phone while it's open.
+  new ResizeObserver(makeRoom).observe(menu)
+  const things = createMenu(link, menu, grant, (open) => {
+    makeRoom()
+    if (!open) return
+    const behavior = calm.matches ? 'auto' : 'smooth'
+    // On a phone it's a sheet at the bottom, so the room moves to right above it.
+    if (upright.matches) {
+      const above = window.innerHeight - menu.offsetHeight
+      window.scrollBy({ top: stage.getBoundingClientRect().bottom - above, behavior })
+    } else menu.scrollIntoView({ block: 'nearest', behavior })
+  })
+  refresh = () => {
+    if (!marmot) return
+    things.show({
+      act: sneaking ? 'typing' : doing,
+      marmot: label(marmot),
+      walking: busy(marmot),
+      drama,
+      home: marmot.doing === 'sleeping',
+      season: bear.settings.season === 'auto' ? seasonOf(new Date()) : bear.settings.season,
+      light: light(),
+      changed: bear.settings.season !== 'auto' || bear.settings.hour >= 0,
+      guests,
+      has: found.has,
+    })
+  }
+  onTime((time) => {
+    bear.change({ time })
+    refresh()
+  })
+  found.listen(() => {
+    if (found.open) things.reveal()
+    refresh()
+  })
+  // Only time spent looking at the page counts.
+  let looked = 0
+  const patience = window.setInterval(() => {
+    if (!document.hidden) looked += 1000
+    if (looked >= PATIENT) found.unlock()
+    if (found.open) clearInterval(patience)
+  }, 1000)
 }

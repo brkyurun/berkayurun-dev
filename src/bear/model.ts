@@ -26,6 +26,15 @@ function onHim(result: Vector3, [x, y, z]: Point, back: number): Vector3 {
   return result.set(x, y - SEAT * (1 - CUB), z + back * SCOOT).divideScalar(CUB)
 }
 
+/** Turns a point on him forwards around his hips. */
+function leanOver(point: Vector3, angle: number): Vector3 {
+  const up = point.y - SEAT
+  const forwards = point.z - 0.02
+  point.y = SEAT + up * Math.cos(angle) - forwards * Math.sin(angle)
+  point.z = 0.02 + forwards * Math.cos(angle) + up * Math.sin(angle)
+  return point
+}
+
 function createHead(fur: Material, light: Material) {
   const group = new Group()
   group.name = 'head'
@@ -162,9 +171,10 @@ function createArm(side: -1 | 1, fur: Material, paws: Material) {
     group,
     /** How his paw is turned. */
     grip: paw.quaternion,
-    place(target: Point, breath: number, back: number, arm: Arm, press?: Press) {
-      const [out, up, lean] = arm.shoulder
-      shoulder.set(SHOULDER.x * side + out, SHOULDER.y + breath * 0.012 + up, SHOULDER.z + lean)
+    place(target: Point, breath: number, back: number, lean: number, arm: Arm, press?: Press) {
+      const [out, up, forwards] = arm.shoulder
+      shoulder.set(SHOULDER.x * side + out, SHOULDER.y + breath * 0.012 + up, SHOULDER.z + forwards)
+      leanOver(shoulder, lean)
       onHim(hand, target, back)
       if (press) hand.lerp(press.at, press.amount)
       findElbow(elbow, shoulder, hand, arm.elbow)
@@ -311,12 +321,13 @@ export function createBear(): BearModel {
       // They only lace once his paws have met.
       fingers.visible = stage.held.mope > 0.9 && pose.wipe.amount < 0.02
       seat.position.z = -pose.back * SCOOT
-      arms.right.place(pose.rightPaw, pose.breath, pose.back, pose.rightArm)
+      arms.right.place(pose.rightPaw, pose.breath, pose.back, pose.lean, pose.rightArm)
       dumbbell.show(Math.max(0, (stage.held.lift - 0.75) / 0.25), pose.rightPaw, arms.right.grip)
       legs.left.swing(pose.leftFoot)
       legs.right.swing(pose.rightFoot)
       body.scale.set(1, 1 + pose.breath * 0.01, 1 + pose.breath * 0.014)
-      head.position.y = NECK + pose.breath * 0.014
+      body.rotation.x = pose.lean
+      leanOver(head.position.set(0, NECK + pose.breath * 0.014, 0.08), pose.lean)
       head.rotation.set(pose.headNod, turn + pose.headTurn, pose.headTilt)
       face.setEyes(pose.eyes)
       face.setTears(pose.tears)
@@ -326,7 +337,7 @@ export function createBear(): BearModel {
         .set(pose.wipe.across, pose.wipe.up, (HEAD.depth / 2 + 0.145 + Math.sin(pose.wipe.amount * Math.PI) * 0.4) * skull.scale.z)
         .applyQuaternion(head.quaternion)
         .add(head.position)
-      arms.left.place(pose.leftPaw, pose.breath, pose.back, pose.leftArm, press)
+      arms.left.place(pose.leftPaw, pose.breath, pose.back, pose.lean, pose.leftArm, press)
     },
     setSad: face.setSad,
     adjust(settings) {
