@@ -8,7 +8,8 @@ It's live at berkayurun.dev (and www), hosted on Cloudflare. It's separate from 
 
 - `pnpm dev` starts the site
 - `pnpm test` runs the tests, `pnpm build` checks types and builds
-- `pnpm deploy:staging` updates the test copy on workers.dev. `pnpm deploy:live` updates berkayurun.dev. Both run the tests first. Only deploy when asked
+- `pnpm deploy:staging` updates the test copy on workers.dev. It never happens by itself
+- A push to `main` that passes the tests goes live on berkayurun.dev by itself (`.github/workflows/release.yml`), so only push when asked
 
 ## Agreed direction
 
