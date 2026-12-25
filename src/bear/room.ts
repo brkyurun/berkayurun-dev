@@ -12,6 +12,7 @@ import {
   SRGBColorSpace,
 } from 'three'
 import { block, FINE, paint } from './blocks'
+import type { Outside } from './outside'
 import { DESK } from './places'
 import { createShaker } from './shaker'
 import { createView, VIEW } from './view'
@@ -108,7 +109,7 @@ function createLamp() {
 export interface Room {
   group: Group
   /** `night` runs from 0 (day) to 1 (night). */
-  apply(time: number, night: number): void
+  apply(time: number, night: number, outside: Outside): void
 }
 
 export function createRoom(): Room {
@@ -118,8 +119,8 @@ export function createRoom(): Room {
   group.add(window, lamp.group, createShaker())
   return {
     group,
-    apply(time, night) {
-      view.apply(time, night)
+    apply(time, night, outside) {
+      view.apply(time, night, outside)
       // The lamp comes on in the second half of the change, once it's getting dark.
       lamp.shine(Math.max(0, night * 2 - 1))
     },

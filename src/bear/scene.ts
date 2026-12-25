@@ -17,6 +17,7 @@ import {
 import { catAt, createCat } from './cat'
 import { createBear } from './model'
 import { poseAt, type Act } from './motion'
+import { outsideAt, type Outside } from './outside'
 import { createRoom, WALL } from './room'
 import { defaultSettings, type BearSettings } from './settings'
 import { settled, step } from './stage'
@@ -25,6 +26,10 @@ const FIELD_OF_VIEW = 22
 /** The middle of the scene, and how much room it needs around that. */
 const CENTRE = new Vector3(0.25, 1.95, 0)
 const ROOM = { halfWidth: 1.98, halfHeight: 2.42 }
+/** The colour of a low sun. */
+const GOLD = new Color('#ffb27a')
+/** Milliseconds between looks at the clock and the calendar. */
+const MINUTE = 60_000
 /** Milliseconds the cat looks at whoever disturbed it. */
 const GLARE = 2200
 /** Seconds for day to turn into night, or back. */
@@ -136,6 +141,9 @@ export function startBear(container: HTMLElement, stage: HTMLElement): BearScene
   let night = 0
   let doing: Act = 'typing'
   let acting = settled(doing)
+  let outside: Outside = outsideAt(new Date())
+  /** Every visit starts at a different moment outside, so who sees the bird, or anything rarer, is up to luck. */
+  let luck = Math.random() * 20_000
   let catAwake = false
   let catTimer = 0
 
@@ -155,8 +163,12 @@ export function startBear(container: HTMLElement, stage: HTMLElement): BearScene
     light(sky, moods.sky, amount)
     light(sun, moods.sun, amount)
     light(fill, moods.fill, amount)
+    // A low sun warms the whole room a little.
+    const warmth = outside.golden * (1 - amount)
+    sun.color.lerp(GOLD, warmth * 0.6)
+    sky.color.lerp(GOLD, warmth * 0.25)
     shade.opacity = 0.17 + amount * 0.2
-    room.apply(still ? 0 : time, amount)
+    room.apply(still ? 0 : time + luck, amount, outside)
     cat.apply(catAt(still ? 0 : time), catAwake)
     bear.apply(poseAt(time, { ...settings, still }, acting.held, acting), acting, still ? 0 : time, amount)
     renderer.render(scene, camera)
@@ -172,6 +184,15 @@ export function startBear(container: HTMLElement, stage: HTMLElement): BearScene
     draw()
     frame = requestAnimationFrame(tick)
   }
+
+  /** Checks the clock and the calendar. */
+  const lookOutside = () => {
+    const now = new Date()
+    if (settings.hour >= 0) now.setHours(0, settings.hour * 60)
+    outside = outsideAt(now, settings.season === 'auto' ? undefined : settings.season)
+    if (!frame) draw()
+  }
+  const clock = window.setInterval(lookOutside, MINUTE)
 
   /** Skips to the end of any change under way. */
   const settle = () => {
@@ -274,6 +295,7 @@ export function startBear(container: HTMLElement, stage: HTMLElement): BearScene
       Object.assign(settings, next)
       bear.adjust(settings)
       frameHim()
+      lookOutside()
       update()
     },
     act(next) {
@@ -301,12 +323,14 @@ export function startBear(container: HTMLElement, stage: HTMLElement): BearScene
       cancelAnimationFrame(frame)
       frame = 0
       time = moment
+      luck = 0
       settle()
       draw()
     },
     stop() {
       cancelAnimationFrame(frame)
       clearTimeout(catTimer)
+      clearInterval(clock)
       watchSize.disconnect()
       watchView.disconnect()
       calm.removeEventListener('change', update)

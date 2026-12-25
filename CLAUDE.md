@@ -14,7 +14,7 @@ It's live at berkayurun.dev (and www), hosted on Cloudflare. It's separate from 
 ## Agreed direction
 
 - The page is the bear's room: content on the left, him on the right, no edge between them.
-- Light mode is a sunny window. Dark mode is stars and a lit desk lamp.
+- Light mode is a sunny window. Dark mode is stars and a lit desk lamp. The window follows Istanbul's seasons, and sunrise and sunset by the visitor's clock. Now and then a bird lands on the sill, a star falls, or, very rarely, a UFO passes.
 - The background is phthalo green: a pale tint by day, very deep at night.
 - Pointing at a project makes him turn his laptop round to show it: Groove Tools (he pushes his chair back and plays guitar; from back to front it goes bear, guitar, desk), Relay (he checks a tiny phone, marked as in progress) and this website (he waves). Tapping him goes through them too, which is how phones do it.
 - The typeface is Monaspace Xenon, for easy reading.
@@ -35,7 +35,7 @@ It's live at berkayurun.dev (and www), hosted on Cloudflare. It's separate from 
 - `src/theme.ts` day or night: follows the device until the visitor chooses, with the lamp or the button.
 - `src/bear/stage.ts` the order things happen in when he changes what he's doing: put down, turn the laptop, pick up. Before a set of curls it also has him look around.
 - `src/bear/props.ts` the laptop, guitar and phone. `screens.ts` draws what's on the laptop, `places.ts` says where things are, `connect.ts` joins the project list to him.
-- `src/bear/room.ts` the window and desk lamp. `view.ts` draws what's outside the window.
+- `src/bear/room.ts` the window and desk lamp. `view.ts` draws what's outside the window, `outside.ts` decides what that is: season, sunset and rare moments.
 - `src/bear/scene.ts` camera, light, day and night, resizing, pausing and cleaning up. The floor and wall only catch shadows; their colour is the page's own background.
 - `src/bear/settings.ts` what can be adjusted by feel. `panel.ts` has sliders, only while developing.
 - `future-ideas.md` things to come back to later.

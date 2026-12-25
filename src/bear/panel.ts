@@ -20,6 +20,11 @@ export function openPanel(bear: BearScene): void {
   const page = gui.addFolder('Page')
   page.add(looks, 'size', 0.85, 1.4, 0.05).name('Text size')
   page.add(looks, 'spacing', 1.3, 2, 0.05).name('Line spacing')
+  const window = gui.addFolder('Window')
+  window
+    .add(values, 'season', { 'By the calendar': 'auto', Winter: 'winter', Spring: 'spring', Summer: 'summer', Autumn: 'autumn' })
+    .name('Season')
+  window.add(values, 'hour', -1, 24, 0.25).name('Hour (-1 is now)')
   const him = gui.addFolder('Bear')
   him.add(values, 'typingSpeed', 0.3, 2, 0.05).name('Typing speed')
   him.add(values, 'footSwing', 0, 1.6, 0.05).name('Foot swing')

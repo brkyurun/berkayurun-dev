@@ -1,4 +1,6 @@
-/** Everything about the bear that can be adjusted by feel. */
+import type { Season } from './outside'
+
+/** Everything about the bear and his room that can be adjusted by feel. */
 export interface BearSettings {
   /** 1 is his normal pace. */
   typingSpeed: number
@@ -17,6 +19,10 @@ export interface BearSettings {
   still: boolean
   /** Day or night. `auto` follows the visitor's device. */
   time: 'auto' | 'day' | 'night'
+  /** What's outside the window. `auto` follows the calendar. */
+  season: 'auto' | Season
+  /** The hour outside, 0 to 24. Below 0 it follows the visitor's clock. */
+  hour: number
 }
 
 export const defaultSettings: BearSettings = {
@@ -29,4 +35,6 @@ export const defaultSettings: BearSettings = {
   height: 10,
   still: false,
   time: 'auto',
+  season: 'auto',
+  hour: -1,
 }
